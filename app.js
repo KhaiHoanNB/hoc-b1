@@ -17,7 +17,7 @@ function h(tag, a, ...kids) {
 const put = (e, ...k) => e.replaceChildren(...k.flat(9).filter(x => x != null && x !== false && x !== ""));
 const KAP = ["Danh từ nền A1–B1", "Gute Reise", "Das ist ja praktisch", "Veränderungen", "Arbeitswelt", "Umweltfreundlich", "Blick nach vorn", "Zwischenmenschliches", "Rund um Körper und Geist", "Kunststücke", "Miteinander", "Stadt, Land, Fluss", "Geld regiert die Welt"];
 const SITE = "https://deutsch-vorbereitung.com/";
-const STEP = [0, 1, 4, 12, 30];           // số ngày chờ theo mức nhớ
+const STEP = [0, 1, 5, 14, 35];           // số ngày chờ theo mức nhớ
 const D = {};                              // dữ liệu bài học
 const IDX = new Map();                     // id -> ["w"|"p"|"v"|"s", bản ghi]
 const now = () => Date.now();
@@ -41,27 +41,31 @@ function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(S)); } cat
 try { const o = JSON.parse(localStorage.getItem(KEY) || "null"); if (o) for (const p in S) merge(p, o[p]); } catch {}
 const shardOf = id => id[0] === "w" ? "tu-" + id.slice(1).split("-")[0] : id[0] === "p" ? "cum" : id[0] === "s" ? "cautruc" : "dongtu";
 const dirty = new Set(); let col = null, ready = false, busy = false, syncT, syncState = "wait";
-function changed(shard) { saveLocal(); dirty.add(shard); clearTimeout(syncT); syncT = setTimeout(push, window.B1_SYNC ? 10000 : 2000); }
+const later = ms => { clearTimeout(syncT); syncT = setTimeout(() => { syncT = 0; push(); }, ms); };
+function changed(shard) { saveLocal(); dirty.add(shard); if (!syncT) later(window.B1_SYNC ? 10000 : 2000); }   // không hẹn lại từ đầu, để học liên tục vẫn được lưu
+window.addEventListener("storage", e => { if (e.key === KEY && e.newValue) try { take(JSON.parse(e.newValue)); } catch {} });   // hai tab cùng mở
 const bodyOf = sh => sh === "chinh" ? { t: { ...S.t }, f: { ...S.f }, q: { ...S.q }, s: { ...S.s } }
   : { c: Object.fromEntries(Object.entries(S.c).filter(([k]) => shardOf(k) === sh)) };
 // Chỉ nhận dữ liệu đúng dạng (từ mã sao chép, file hoặc Google Sheet)
 const GOOD = { c: v => Array.isArray(v) && v.length === 5 && v.every(Number.isFinite), t: Number.isFinite, f: v => Array.isArray(v) && Number.isFinite(v[0]) && typeof v[1] === "string", q: v => Array.isArray(v) && v.every(Number.isFinite), s: v => Array.isArray(v) && v.every(Number.isFinite) };
 function take(o) { let ch = false; for (const p in S) ch = merge(p, Object.fromEntries(Object.entries(o?.[p] || {}).filter(([k, v]) => !["__proto__", "constructor", "prototype"].includes(k) && GOOD[p](v)))) || ch; return ch; }
 // Bản GitHub: lưu chung vào Google Sheet của người quản lý trang
-const SHEET = window.B1_SYNC; let pulled = 0;
+const SHEET = window.B1_SYNC, wait30 = () => AbortSignal.timeout ? { signal: AbortSignal.timeout(30000) } : {}; let pulled = 0;
 async function pull() {
-  const r = await fetch(`${SHEET}?ten=${encodeURIComponent(window.B1_USER)}&_=${Date.now()}`), j = await r.json(); if (!j.ok) throw new Error(j.loi);
+  const r = await fetch(`${SHEET}?ten=${encodeURIComponent(window.B1_USER)}&_=${Date.now()}`, wait30()), j = await r.json(); if (!j.ok) throw new Error(j.loi);
   pulled = Date.now(); if (take(j.du)) { saveLocal(); if (/^(homnay|lotrinh|ngay-\d+|)$/.test(location.hash.slice(1))) route(true); }
   return JSON.stringify(Object.keys(S).map(p => Object.entries(j.du?.[p] || {}).sort())) !== JSON.stringify(Object.keys(S).map(p => Object.entries(S[p]).sort()));
 }
 async function pushSheet() {
-  if (busy || !D.plan) return; busy = true; clearTimeout(syncT);
+  if (busy || !D.plan) return; busy = true; clearTimeout(syncT); syncT = 0;
   try {
     dirty.clear();
-    if (await pull()) { const r = await fetch(SHEET, { method: "POST", body: JSON.stringify({ ten: window.B1_USER, goi: window.B1_NAME, ngay: D.plan.filter(p => ratio(p) === 1).length, nho: Object.values(S.c).filter(c => c[0] > 0).length, du: S }) }), j = await r.json(); if (!j.ok) throw new Error(j.loi); }
-    ready = true; setSync("ok"); busy = false; if (dirty.size) syncT = setTimeout(push, 15000);
-  } catch { dirty.add("chinh"); setSync("err"); busy = false; syncT = setTimeout(push, 45000); }
+    if (await pull()) { const r = await fetch(SHEET, { ...wait30(), method: "POST", body: JSON.stringify({ ten: window.B1_USER, goi: window.B1_NAME, ngay: D.plan.filter(p => ratio(p) === 1).length, nho: Object.values(S.c).filter(c => c[0] > 0).length, du: S }) }), j = await r.json(); if (!j.ok) throw new Error(j.loi); }
+    ready = true; setSync("ok"); busy = false; if (dirty.size) later(10000);
+  } catch { dirty.add("chinh"); setSync("err"); busy = false; later(30000); }
 }
+// Lưu ngay trước khi đổi người học
+window.B1_FLUSH = async () => { for (let i = 0; i < 40 && (busy || dirty.size); i++) { if (!busy) { await push(); if (syncState === "err") return false; } else await new Promise(r => setTimeout(r, 250)); } return true; };
 async function push() {
   if (SHEET) return pushSheet();
   if (!ready || busy || !dirty.size) return;
@@ -69,7 +73,7 @@ async function push() {
   for (const sh of [...dirty]) {
     dirty.delete(sh);
     try { await col.doc(sh).set(bodyOf(sh)); setSync("ok"); }
-    catch (e) { dirty.add(sh); setSync("err"); busy = false; clearTimeout(syncT); syncT = setTimeout(push, 20000); return; }
+    catch (e) { dirty.add(sh); setSync("err"); busy = false; later(20000); return; }
   }
   busy = false; if (dirty.size) push();
 }
@@ -112,7 +116,9 @@ function grade(id, g) {                    // 0 quên, 1 nhớ, 2 biết từ tr
 }
 const isDone = (d, k) => (S.t[d + "_" + k] || 0) > 0;
 function setDone(d, k, v = true) { if (!d) return; if (v) touch(); if (isDone(d, k) !== v) { S.t[d + "_" + k] = v ? now() : -now(); changed("chinh"); } }
-const due = () => Object.keys(S.c).filter(k => IDX.has(k) && S.c[k][1] <= today()).sort((a, b) => S.c[a][0] - S.c[b][0] || S.c[a][1] - S.c[b][1]);
+// Thẻ quá hạn lâu so với khoảng chờ của nó được hỏi trước, để thẻ cũ không bị thẻ mới lấn hết chỗ
+const late = k => (today() - S.c[k][1] + 1) / (STEP[S.c[k][0]] || 1), due = () => Object.keys(S.c).filter(k => IDX.has(k) && S.c[k][1] <= today()).sort((a, b) => late(b) - late(a) || S.c[b][2] - S.c[a][2]);
+const REV = p => p.k ? 100 : 200;               // số thẻ ôn mỗi ngày học, mỗi trạm ôn
 const weak = () => Object.keys(S.c).filter(k => IDX.has(k) && S.c[k][2] >= 1 && S.c[k][0] < 3).sort((a, b) => S.c[b][2] - S.c[a][2]);
 
 /* ---------- Đọc tiếng Đức ---------- */
@@ -170,8 +176,8 @@ const NAMES = { r: "Ôn thẻ đến hạn", i: "Nói Teil 1: giới thiệu b�
 function tasksOf(p) {
   const T = [], study = p.k > 0, add = (k, name, sub, min, extra) => T.push({ k, name: name || NAMES[k], sub, min, extra });
   const top = id => D.top.get(id), tn = id => `Teil ${top(id).t}: ${top(id).de}`;
-  const n = Math.min(due().length, study ? 60 : 120);
-  if (p.d > 1) add("r", null, isDone(p.d, "r") ? "Đã ôn hôm đó" : n ? `${n} thẻ đang chờ` : "Chưa có thẻ nào đến hạn", study ? 10 : 20);
+  const all = due().length, n = Math.min(all, REV(p));
+  if (p.d > 1) add("r", null, isDone(p.d, "r") ? "Đã ôn hôm đó" : n ? `${n} thẻ cần nhớ lại nhất hôm nay` : "Chưa có thẻ nào đến hạn", Math.max(2, Math.round(n / 8)));
   if (p.d === 1 || p.d === 7 || p.d === 29) add("i", null, "Tám câu giám khảo hay hỏi", 10);
   if (p.r && p.d >= 28) add("m", { 28: "Thi thử phần viết", 29: "Thi thử phần nói", 30: "Tổng duyệt" }[p.d], { 28: "Đọc, Sprachbausteine, viết; phần nghe ở mục dưới", 29: "Ba phần nói, bấm giờ như thật", 30: "Việc cần xem lại trước ngày thi" }[p.d], { 28: 120, 29: 30, 30: 15 }[p.d]);
   if (study) {
@@ -231,7 +237,7 @@ function viewDay(d, home) {
       home && window.B1_NAME && h("p.hi", null, `Chào ${window.B1_NAME}!`),
       h("p.lead", null, left.length ? `Còn ${left.length} việc, khoảng ${mins} phút.` : "Bạn đã xong ngày này.", lag ? " " + lag : ""),
       h("div.row", null, left.length ? h("a.btn.go", { href: `#ngay-${d}-${left[0].k}` }, (left.length === core(p).length ? "Bắt đầu: " : "Học tiếp: ") + left[0].name) : d < 30 && h("a.btn.go", { href: "#ngay-" + (d + 1) }, `Sang ngày ${d + 1}`)),
-      h("div.stats", null, stat(`${T.filter(t => !t.extra).length - left.length}/${T.filter(t => !t.extra).length}`, "việc đã xong"), stat(known, "mục đã nhớ", "#onlai"), stat(due().length, "thẻ chờ ôn", "#on-han"))), tr),
+      h("div.stats", null, stat(`${T.filter(t => !t.extra).length - left.length}/${T.filter(t => !t.extra).length}`, "việc đã xong"), stat(known, "mục đã nhớ", "#onlai"), stat(p.d > 1 && isDone(d, "r") ? 0 : Math.min(due().length, REV(p)), "thẻ ôn hôm nay", "#on-han"))), tr),
     h("div.cols", null,
       h("section", null, h("h2", null, "Việc hôm nay"), left.length > 0 && h("p.muted.small", { style: "margin-bottom:10px" }, "Làm lần lượt từ trên xuống. Xong mục này thì mục sau mở."), h("ul.tasks.stops", null, T.filter(t => !t.extra).map(li)), home && [h("p.muted.small", { id: "sync", style: "margin-top:16px" }, SYNC[syncState]), OUTSIDE && h("p.small", null, h("a", { href: "#onlai" }, "Lưu tiến độ ra file, chuyển sang máy khác"))]),
       h("aside", null, T.some(t => t.extra) && [h("h2", null, "Làm thêm nếu còn giờ"), h("ul.tasks", null, T.filter(t => t.extra).map(li))], h("h2", null, `Tuần ${week + 1}`), weekLine(week, d))));
@@ -310,28 +316,37 @@ const full = x => (x[2] + " " + x[3]).trim();
 const W = id => IDX.get(id)[1];
 const chunks = s => { const a = s.replace(/[.!?]+$/, "").split(/\s+/); while (a.length > 8) { let j = 0; for (let i = 0; i < a.length - 1; i++) if ((a[i] + a[i + 1]).length < (a[j] + a[j + 1]).length) j = i; a.splice(j, 2, a[j] + " " + a[j + 1]); } return a; };
 const canOrder = s => { const n = s.replace(/[.!?]+$/, "").split(/\s+/).length; return n >= 4 && n <= 16 && !/[/…]|[.!?] /.test(s); };
+// Hai nghĩa có chung một cách dịch thì không đứng cạnh nhau trong một câu trắc nghiệm
+const gloss = s => s.replace(/\([^)]*\)/g, "").split(/[,;/]/).map(t => t.trim().toLowerCase()).filter(Boolean), near = (a, b) => { const B = gloss(b); return gloss(a).some(t => B.includes(t)); };
+const cue = (s, a) => s.replace(/\s*\([^)]*\)/g, t => uml(t).includes(uml(a)) ? "" : t);   // bỏ phần giải thích làm lộ đáp án
 let pools = null;
-const pool = (x, f) => { pools ||= { Nomen: [], Verb: [], Adjektiv: [], "Từ khác": [], "Cụm từ": [] }; if (!pools.on) { D.words.forEach(w => w[8] === 3 && pools[w[5]]?.push(w)); pools.on = true; } const out = [], seen = new Set([f(x)]), P = pools[x[5]] || pools.Nomen; for (let i = 0; i < 80 && out.length < 3; i++) { const v = f(P[Math.floor(Math.random() * P.length)]); if (v && !seen.has(v)) { seen.add(v); out.push(v); } } return out; };
+const pool = (x, f) => {
+  if (!pools) { pools = { Nomen: [], Verb: [], Adjektiv: [], "Từ khác": [], "Cụm từ": [] }; D.words.forEach(w => w[8] === 3 && pools[w[5]]?.push(w)); }
+  const out = [], seen = new Set([uml(f(x))]);
+  for (const P of [pools[x[5]] || pools.Nomen, pools.Verb, pools.Nomen]) for (let i = 0; i < 60 && out.length < 3; i++) { const w = P[Math.floor(Math.random() * P.length)], v = f(w); if (v && !seen.has(uml(v)) && !near(w[6], x[6])) { seen.add(uml(v)); out.push(v); } }
+  return out;
+};
+const ppool = (x, k, L) => { const out = [], seen = new Set([x[k]]); for (const p of shuf(L)) if (!seen.has(p[k]) && !near(p[3], x[3])) { seen.add(p[k]); if (out.push(p[k]) === 3) break; } return out; };
 const Q = {
   mean(id) { const x = W(id); return { id, ask: "Nghĩa là gì?", big: full(x), say: bare(x[3]), opts: shuf([x[6], ...pool(x, w => w[6])]), ans: x[6], note: x[7] }; },
   hear(id) { const x = W(id); return { id, ask: "Nghe rồi chọn nghĩa", hear: bare(x[3]), opts: shuf([x[6], ...pool(x, w => w[6])]), ans: x[6], note: full(x) + (x[7] ? ". " + x[7] : "") }; },
-  rev(id) { const x = W(id); return { id, ask: "Tiếng Đức nói thế nào?", big: x[6], opts: shuf([x[3], ...pool(x, w => w[3])]), ans: x[3], note: x[7], say: bare(x[3]) }; },
+  rev(id) { const x = W(id); return { id, ask: "Tiếng Đức nói thế nào?", big: cue(x[6], bare(x[3])), opts: shuf([x[3], ...pool(x, w => w[3])]), ans: x[3], note: x[7], say: bare(x[3]) }; },
   art(id) { const x = W(id); return { id, ask: "der, die hay das?", big: x[3], sub: x[6], three: true, opts: ["der", "die", "das"], ans: x[2], note: x[7], say: `${x[2]} ${bare(x[3])}` }; },
-  clozeMC(id) { const x = W(id); return { id, ask: "Chọn từ điền vào câu", big: gapIn(x[7], x[10]), sub: x[6], opts: shuf([x[10], ...pool(x, w => w[10])]), ans: x[10], note: x[7], say: x[7] }; },
-  cloze(id) { const x = W(id); return { id, ask: "Gõ từ còn thiếu", big: gapIn(x[7], x[10]), sub: `${x[6]} · ${hint(x[10])}`, type: true, ans: x[10], alts: [bare(x[3])], note: x[7], say: x[7] }; },
-  spell(id) { const x = W(id), w = bare(x[3]); return { id, ask: "Gõ từ tiếng Đức", big: x[6], sub: hint(w), type: true, ans: w, alts: [x[2] + " " + w, x[3]], note: x[7], say: w }; },
+  clozeMC(id) { const x = W(id); return { id, ask: "Chọn từ điền vào câu", big: gapIn(x[7], x[10]), sub: cue(x[6], x[10]), opts: shuf([x[10], ...pool(x, w => w[10])]), ans: x[10], note: x[7], say: x[7] }; },
+  cloze(id) { const x = W(id); return { id, ask: "Gõ từ còn thiếu", big: gapIn(x[7], x[10]), sub: `${cue(x[6], x[10])} · ${hint(x[10])}`, type: true, ans: x[10], alts: [bare(x[3])], note: x[7], say: x[7] }; },
+  spell(id) { const x = W(id), w = bare(x[3]); return { id, ask: "Gõ từ tiếng Đức", big: cue(x[6], w), sub: hint(w), type: true, ans: w, alts: [x[2] + " " + w, x[3]], note: x[7], say: w }; },
   dict(id) { const x = W(id), w = bare(x[3]); return { id, ask: "Nghe rồi gõ lại từ", hear: w, sub: hint(w), type: true, ans: w, note: `${full(x)}: ${x[6]}`, say: x[7] || w }; },
   plural(id) { const x = W(id); return { id, ask: "Viết số nhiều", big: full(x), sub: `${x[6]} · die …`, type: true, ans: x[11], alts: ["die " + x[11]], note: `${full(x)}, die ${x[11]}`, say: "die " + x[11] }; },
   wform(id) { const x = W(id), f = forms(x), p = Math.random() < .5; return { id, ask: p ? "Viết Präteritum (er / sie)" : "Viết Perfekt, có hat hoặc ist", big: x[3], sub: `${x[6]} · er ${f[0]}`, type: true, ans: p ? f[1] : f[2], alts: p ? [] : f[2].startsWith("ist/hat ") || f[2].startsWith("hat/ist ") ? [f[2].slice(8), "hat " + f[2].slice(8), "ist " + f[2].slice(8)] : [], note: x[4], say: p ? f[1] : f[2] }; },
   worder(id) { const x = W(id); return { id, ask: "Sắp xếp thành câu", sub: `Câu có từ ${x[3]}: ${x[6]}`, order: chunks(x[7]), ans: x[7], loose: true, say: x[7] }; },
-  prev(id) { const x = W(id), o = pick(D.phr.filter(p => p[2] !== x[2] && p[1] === x[1]), 3).map(p => p[2]); return { id, ask: "Tiếng Đức nói thế nào?", big: x[3], opts: shuf([x[2], ...o]), ans: x[2], note: x[4], say: x[4] }; },
+  prev(id) { const x = W(id), o = ppool(x, 2, D.phr.filter(p => p[1] === x[1])); return { id, ask: "Tiếng Đức nói thế nào?", big: x[3], opts: shuf([x[2], ...o]), ans: x[2], note: x[4], say: x[4] }; },
   pclozeMC(id) { const x = W(id), o = []; for (const p of shuf(D.phr)) if (p[10] && p[10] !== x[10] && !o.includes(p[10]) && /^[A-ZÄÖÜ]/.test(p[10]) === /^[A-ZÄÖÜ]/.test(x[10]) && o.push(p[10]) === 3) break; return { id, ask: "Chọn từ điền vào câu", big: gapIn(x[4], x[10]), sub: x[5] || x[3], opts: shuf([x[10], ...o]), ans: x[10], note: `${x[2]}: ${x[3]}`, say: x[4] }; },
   ptrans(id) { const x = W(id); return { id, ask: "Dịch sang tiếng Đức", big: x[5], sub: `Dùng: ${x[2]}`, type: true, long: true, ans: x[4], loose: true, note: x[3], say: x[4] }; },
   triple(id) { const x = W(id), t = triples(x); return { id, ask: "Chọn bộ ba dạng đúng", big: x[1], sub: x[2], opts: shuf(t), ans: t[0], note: x[8].replace("___", x[10]), say: `${x[1]}, ${x[4].split("/")[0]}, ${x[5].split(" ").slice(1).join(" ").split("/")[0]}` }; },
   pres(id) { const x = W(id), L = x[6].split(", "), i = pick([1, 1, 2, 2, 4], 1)[0], [p, ...f] = L[i].split(" "); return { id, ask: "Viết Präsens", big: `${p} _____`, sub: `${x[1]}: ${x[2]}`, type: true, ans: f.join(" "), alts: [L[i]], note: x[6], say: L[i] }; },
   both(id) { const x = W(id), p = x[5].split(" ").slice(1).join(" "), A = x[5].split(" ")[0].split("/"); return { id, ask: "Viết Präteritum và Perfekt, ví dụ: ging – ist gegangen", big: `${x[1]} – … – …`, sub: x[2], type: true, ans: `${x[4]} – ${x[5]}`, alts: x[4].split("/").flatMap(a => A.flatMap(b => p.split("/").map(c => `${a} ${b} ${c}`))), note: x[9], say: x[4].split("/")[0] + ", " + p.split("/")[0] }; },
   vperf(id) { const x = W(id); return { id, ask: "Viết lại câu ở Perfekt", big: x[8].replace("___", x[10]), sub: x[9], type: true, long: true, ans: x[11], loose: true, note: `${x[1]} – ${x[4]} – ${x[5]}`, say: x[11] }; },
-  pmean(id) { const x = W(id), o = pick(D.phr.filter(p => p[3] !== x[3]), 3).map(p => p[3]); return { id, ask: "Nghĩa là gì?", big: x[2], opts: shuf([x[3], ...o]), ans: x[3], note: x[4], say: x[4] }; },
+  pmean(id) { const x = W(id), o = ppool(x, 3, D.phr); return { id, ask: "Nghĩa là gì?", big: x[2], opts: shuf([x[3], ...o]), ans: x[3], note: x[4], say: x[4] }; },
   prep(id) { const x = W(id), a = x[7], P = FUS.includes(a) ? FUS : PREPS; return { id, ask: "Điền giới từ", big: gapIn(x[4], a), sub: x[5] || x[3], opts: shuf([a, ...pick(P.filter(p => p !== a), 3)]), ans: a, note: `${x[2]}: ${x[3]}`, say: x[4] }; },
   pcloze(id) { const x = W(id); return { id, ask: "Gõ từ còn thiếu", big: gapIn(x[4], x[10]), sub: `${x[5] || x[3]} · ${hint(x[10])}`, type: true, ans: x[10], note: `${x[2]}: ${x[3]}`, say: x[4] }; },
   porder(id) { const x = W(id); return { id, ask: "Sắp xếp thành câu", sub: x[5] || x[3], order: chunks(x[4]), ans: x[4], loose: true, note: x[2], say: x[4] }; },
@@ -426,14 +441,19 @@ function matchQ(ids, done) {
   } }, side ? vi(id) : de(id));
   return h("div", null, h("p.muted", null, "Nối từ với nghĩa: chạm một ô bên trái, rồi một ô bên phải"), h("div.match", null, h("div", null, shuf(ids).map(i => mk(i, 0))), h("div", null, shuf(ids).map(i => mk(i, 1)))), msg);
 }
+// Nhóm đang làm dở: nhớ các câu còn lại trên máy này để lần sau làm tiếp
+const remake = (k, id) => Object.assign(() => Q[k](id), { k }), HALF = KEY + "-dang-do";
+const halfAll = () => { try { return JSON.parse(localStorage.getItem(HALF)) || {}; } catch { return {}; } };
+const halfOf = ids => { const x = halfAll()[ids[0]]; return x && x.g === ids.join() && now() - x.ts < 3 * 864e5 && x.q.length && x.q.every(([id, k]) => IDX.has(id) && Q[k]) ? x : null; };
+function keepHalf(ids, q, miss, n) { const a = halfAll(), L = q.filter(e => e.f).map(e => [e.id, e.f.k]); if (L.length && n > 0) a[ids[0]] = { g: ids.join(), ts: now(), q: L, m: [...miss], n }; else delete a[ids[0]]; try { localStorage.setItem(HALF, JSON.stringify(a)); } catch {} }
 // Chạy một hàng bài tập. Sai thì hỏi lại sau 3 câu và thêm một dạng khác ở cuối.
 function run(box, L, o) {
-  const q = [...L], miss = new Set(), extra = new Set(); let n = 0;
+  const q = [...L], miss = new Set(o.miss), extra = new Set(o.miss); let n = o.n || 0;
   const step = () => {
-    if (!q.length) { onKey = null; return o.done(miss); }
+    o.save?.(q, miss, n); if (!q.length) { onKey = null; return o.done(miss); }
     const e = q.shift(), tot = n + q.length + 1, head = [h("p.muted", null, `${o.label ? o.label + " · " : ""}Còn ${q.length + 1} câu`), bar(n / tot)];
     const finish = id => { if (!q.some(z => z.id === id)) o.item(id, miss.has(id)); };
-    if (e.match) return put(box, ...head, matchQ(e.match, bad => { n++; bad.forEach(id => { miss.add(id); const [k] = IDX.get(id); q.splice(Math.min(2, q.length), 0, { id, f: () => k === "w" ? Q.mean(id) : k === "p" ? Q.pmean(id) : Q.prat(id) }); }); step(); }));
+    if (e.match) return put(box, ...head, matchQ(e.match, bad => { n++; bad.forEach(id => { miss.add(id); const [k] = IDX.get(id); const m = k === "w" ? "mean" : k === "p" ? "pmean" : "prat"; q.splice(Math.min(2, q.length), 0, { id, f: remake(m, id) }); }); step(); }));
     put(box, ...head, askQ(e.f(), ok => {
       n++;
       if (!ok) {
@@ -446,7 +466,7 @@ function run(box, L, o) {
   };
   step();
 }
-const commit = (id, missed) => { if (missed) grade(id, 0); grade(id, 1); };
+const commit = (id, missed) => { const fresh = !(S.c[id]?.[0] > 0); if (missed) grade(id, 0); else if (fresh) grade(id, 1); grade(id, 1); };   // học mới mà không sai câu nào: 5 ngày sau mới hỏi lại
 const line = id => { const [k, x] = IDX.get(id); return k === "w" ? [h("span.de" + (art(x) ? "." + art(x) : ""), { lang: "de" }, x[2] ? x[2] + " " : ""), h("span.de", { lang: "de" }, x[3]), " ", h("span.muted.small", { lang: "de" }, x[11] ? "die " + x[11] : x[4] === "-" ? "" : x[4]), h("p", null, x[6]), x[7] && h("p.vi", { lang: "de" }, x[7])]
   : k === "p" ? [h("span.de", { lang: "de" }, x[2]), h("p", null, x[3]), h("p.vi", null, h("span", { lang: "de" }, x[4]), " ", x[5])]
   : k === "v" ? [h("span.de", { lang: "de" }, `${x[1]} – ${x[4]} – ${x[5]}`), h("p", null, x[2]), h("p.vi", null, h("span", { lang: "de" }, x[8].replace("___", x[10])), " ", x[9])]
@@ -465,7 +485,7 @@ function groups(G, o) {
     nx >= 0 && h("p", null, h("a.btn.pri", { href: `#${o.base}-${nx + 1}` }, (n ? "Học tiếp: " : "Bắt đầu: ") + G[nx][0])),
     h("ul.gro", null, G.map(([t, vi, ids], i) => { const k = ids.filter(got).length, st = full[i] ? "full" : k ? "part" : "new"; return h("li." + st + (i === nx ? ".next" : ""), null, h("a", { href: `#${o.base}-${i + 1}` },
       h("i.num", null, full[i] ? svg("0 0 24 24", '<path d="M5 12.500l4.500 4.500L19 7.500"/>', "ic") : String(i + 1)), h("span.gt", null, h("b", { lang: /^(Nhóm|Cụm|Đi)/.test(t) ? null : "de" }, t), vi && h("span.muted.small", null, vi), h("span.pre2", { lang: ids[0][0] === "v" ? null : "de" }, ids.slice(0, 5).map(z => z[0] === "v" ? W(z)[2] : brief(z)).join(", ") + (ids.length > 5 ? "…" : ""))),
-      h("em", null, full[i] ? "Xong" : k ? `${k}/${ids.length}` : `${ids.length} mục`))); })),
+      h("em", null, halfOf(ids) ? "Đang dở" : full[i] ? "Xong" : k ? `${k}/${ids.length}` : `${ids.length} mục`))); })),
     h("h2", null, "Luyện tổng hợp"), h("ul.tiles.two.calm", null,
       h("li", null, h(learnt > 5 ? "a" : "div", { href: learnt > 5 ? `#${o.base}-on` : null }, h("b", null, "Thử tài trí nhớ 🎲"), h("span.muted.small", null, learnt > 5 ? `${Math.min(20, learnt)} câu bất kỳ trong ${learnt} mục đã học` : "Mở khi bạn đã học trên 5 mục"))),
       h("li", null, h(dn ? "a" : "div", { href: dn ? `#${o.base}-kt` : null }, h("b", null, "Kiểm tra cả bài"), h("span.muted.small", null, dn ? `${Math.min(25, learnt)} câu khó, phần lớn phải tự viết` : "Mở khi xong ít nhất một nhóm")))));
@@ -492,20 +512,22 @@ function mixed(ids, o) {
 function practice(ids, o) {
   const box = h("div"); page(o.back, o.title, box);
   const intro = () => {
-    onKey = null; hush(); const again = ids.every(got), known = new Set(ids.filter(got));
+    onKey = null; hush(); const again = ids.every(got), half = halfOf(ids), known = new Set(ids.filter(got));
     const go = h("button.pri", { onclick: () => begin(again && known.size === ids.length ? new Set() : known) }), all1 = h("button", { onclick: () => { const on = known.size < ids.length; ids.forEach(id => { on ? known.add(id) : known.delete(id); $("#k-" + id).checked = on; }); label(); } });
     const label = () => { const f = known.size === ids.length; all1.textContent = f ? "Khoan, chưa chắc!" : "Biết tuốt rồi! 😎"; go.textContent = f ? again ? "Luyện lại cả nhóm" : "Đánh dấu xong nhóm" : known.size ? again ? `Luyện lại ${ids.length - known.size} mục` : `Luyện ${ids.length - known.size} mục còn lại` : again ? "Luyện lại cả nhóm" : "Luyện nhóm này"; };
     put(box, h("p.muted", null, `${o.pos}${o.sub ? " · " + o.sub : ""}. ${again ? "Bạn đã học xong nhóm này. Quên mục nào thì bấm bỏ chọn để luyện lại mục đó." : "Đọc to từng mục, đánh dấu mục đã thuộc để khỏi luyện."}`),
+      half && h("section.card.half", null, h("div", null, h("b", null, "Bạn đang làm dở nhóm này"), h("p.muted.small", null, `Đã làm ${half.n} câu, còn ${half.q.length} câu.`)), h("button.pri", { onclick: () => play(half.q.map(([id, k]) => ({ id, f: remake(k, id) })), [...new Set(half.q.map(z => z[0]))], half) }, "Làm tiếp")),
       h("ul.tasks", null, ids.map(id => h("li.learn", null, h("span.v", null, sayIc(sayOf(id))), h("div", null, line(id)), h("label.know", null, h("input", { type: "checkbox", id: "k-" + id, "aria-label": "Đã thuộc: " + brief(id), checked: known.has(id), onchange: e => { e.target.checked ? known.add(id) : known.delete(id); label(); } }), h("span.k0", { "aria-hidden": "true" }, "Đã thuộc"), h("span.k1", { "aria-hidden": "true" }, "Dễ ợt 😎"))))),
       h("div.row.sticky", null, all1, go));
     label(); scrollTo(0, 0);
   };
   const begin = known => {
-    known.forEach(id => { if (!got(id)) grade(id, 2); }); const T = ids.filter(id => !known.has(id)); if (!T.length) return recap(T, new Set());
+    known.forEach(id => { if (!got(id)) grade(id, 2); }); const T = ids.filter(id => !known.has(id)); if (!T.length) { keepHalf(ids, [], [], 0); return recap(T, new Set()); }
     const st = T.map(id => stages(id)), max = Math.max(...st.map(s => s.length)), L = T.length > 2 ? [{ match: T }] : [];
     for (let r = 0; r < max; r++) L.push(...shuf(T.map((id, i) => st[i][r] && { id, f: st[i][r] }).filter(Boolean)));
-    run(box, L, { label: o.pos, item: commit, done: m => recap(T, m) }); scrollTo(0, 0);
+    play(L, T);
   };
+  const play = (L, T, h) => { run(box, L, { label: o.pos, item: commit, done: m => recap(T, m), save: (q, m, n) => keepHalf(ids, q, m, n), miss: h?.m, n: h?.n }); scrollTo(0, 0); };
   const recap = (T, m) => {
     onKey = null; o.done?.(); const nx = o.next();
     put(box, h("div.card", null, h("h3", null, "Xong nhóm này"), h("p", null, m.size ? `${m.size} mục bạn sai ít nhất một lần. Mai trang sẽ hỏi lại.` : T.length ? "Không sai mục nào." : "Đã đánh dấu cả nhóm là đã biết."), report(m), !nx && h("p", null, "Bạn đã học hết các nhóm của bài.")),
@@ -700,7 +722,7 @@ function runTask(d, k, sub) {
   if (!p || !t) return viewDay(d);
   if (!canDo(p, t)) return taskLocked(p, t);
   const need = L => L.filter(id => !S.c[id] || S.c[id][0] === 0);
-  if (k === "r") return review(due().slice(0, p.k ? 60 : 120), { back, title: "Ôn thẻ đến hạn", done: () => { if (d <= curDay()) done(); }, empty: "Không còn thẻ nào đến hạn." });
+  if (k === "r") return review(due().slice(0, REV(p)), { back, title: "Ôn thẻ đến hạn", done: () => { if (d <= curDay()) done(); }, empty: "Không còn thẻ nào đến hạn." });
   if ("wpv".includes(k)) return lessons(p.g[k], sub, { back, title: t.name, base: `ngay-${d}-${k}`, done });
   if (k === "s") return structures(p.s, { back, title: "Cấu trúc", done });
   if (k === "g") return docPage("k" + p.k, back, done, first(p) ? /Ngữ pháp/ : /Redemittel|bài mẫu|hội thoại mẫu|Lỗi|bài nghe/);
@@ -720,7 +742,7 @@ function viewReview() {
   const again = [...D.hear.keys()].filter(i => S.q["h" + i]?.[1] === 1), a = due(), b = weak(), n = Object.keys(S.c).length, known = Object.values(S.c).filter(c => c[0] >= 3).length;
   const it = (href, name, sub) => h("li", null, h("a", { href }, h("span", null, h("b", null, name), h("span.muted.small", null, sub))));
   page(null, "Ôn lại", h("p.muted", null, n ? `Đã học ${n} thẻ, nhớ chắc ${known}.` : "Học bài ngày 1 trước, thẻ sẽ tự xuất hiện ở đây."),
-    h("ul.tiles.two", null, it("#on-han", "Thẻ đến hạn", `${a.length} thẻ chờ bạn hôm nay`), it("#on-yeu", "Mục hay quên", `${b.length} mục từng sai`)),
+    h("ul.tiles.two", null, it("#on-han", "Thẻ đến hạn", a.length > 80 ? `${a.length} thẻ, mỗi lượt 80 thẻ cần nhất` : `${a.length} thẻ`), it("#on-yeu", "Mục hay quên", `${b.length} mục từng sai`)),
     h("h2", null, "Luyện riêng từng dạng"), h("ul.tiles", null, it("#on-cloze", "Điền từ vào câu", "20 câu, gõ từ còn thiếu"), it("#on-order", "Sắp xếp câu", "15 câu"), it("#on-plural", "Số nhiều", "20 danh từ"), it("#on-art", "der, die hay das", "20 danh từ, ưu tiên từ đã học"), it("#on-prep", "Giới từ đi kèm", "20 câu điền giới từ"), it("#on-verb", "Präteritum và Perfekt", "20 câu với động từ bất quy tắc"), it("#on-both", "Ba dạng động từ", "Viết cả Präteritum và Perfekt, 20 động từ"), it("#on-vperf", "Đổi câu sang Perfekt", "15 câu"), it("#on-trans", "Dịch câu có cụm từ", "15 câu Việt sang Đức"), it("#on-gram", "Cấu trúc câu", "20 câu điền từ và viết lại"), it("#on-rw", "Viết lại câu", "15 câu, có đáp án")),
     h("h2", null, "Học thêm ngoài lịch"), h("ul.tiles", null, it("#them-0", "Danh từ nền A1–B1", "462 từ, chia nhóm theo chủ đề"), it("#them-p", "Cụm từ ít gặp hơn", "96 cụm, chia nhóm theo loại"), it("#nghe", "Tất cả bài nghe", `${D.hear.size} bài, chia theo Teil 1, 2, 3`), it("#bai-dd", "der, die, das theo đuôi", "Bảng quy tắc và cách học"), it("#bai-gt", "Giới từ và các cách", "Dativ, Akkusativ, Genitiv, hai cách"), it("#bai-mc", "Mẫu câu nói và viết", "Dùng cho cả ba phần nói và email")),
     again.length > 0 && [h("h2", null, "Bài nghe cần nghe lại"), h("ul.gro", null, again.map(hearLink))],

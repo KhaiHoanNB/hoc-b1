@@ -18,7 +18,7 @@
   const start = name => {
     set(LAST, name); window.B1_USER = plain(name); window.B1_NAME = name; document.body.classList.remove("gate");
     const b = el("button", "who"), av = el("i", "ava", name.trim().split(/\s+/).pop()[0].toUpperCase()); av.setAttribute("aria-hidden", "true"); b.append(av, el("span", "", name)); b.type = "button"; b.title = "Đổi người học"; b.setAttribute("aria-label", `Đang học: ${name}. Đổi người học`);
-    b.onclick = () => { if (confirm(`Đang học: ${name}. Đổi sang người khác? Tiến độ của ${name} vẫn được giữ.`)) { set(LAST, ""); location.hash = ""; location.reload(); } };
+    b.onclick = async () => { if (confirm(`Đang học: ${name}. Đổi sang người khác? Tiến độ của ${name} vẫn được giữ.`)) { b.lastChild.textContent = "Đang lưu…"; b.disabled = true; await window.B1_FLUSH?.().catch(() => {}); set(LAST, ""); location.hash = ""; location.reload(); } };
     $(".brand").after(b); navigator.storage?.persist?.().catch(() => {});
     const s = el("script"); s.src = "app.js" + V; document.body.append(s);
   };
