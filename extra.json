@@ -1,0 +1,106 @@
+{
+"rewrite": [
+[
+"Ich bin müde. Ich lerne weiter. (obwohl)",
+"Obwohl ich müde bin, lerne ich weiter."
+],
+[
+"Weil es stark regnet, bleiben wir zu Hause. (wegen + Regen)",
+"Wegen des starken Regens bleiben wir zu Hause."
+],
+[
+"Ich spare Geld. Ich will nach Berlin fahren. (um … zu)",
+"Ich spare Geld, um nach Berlin zu fahren."
+],
+[
+"Ich erkläre es noch einmal. Alle sollen es verstehen. (damit)",
+"Ich erkläre es noch einmal, damit alle es verstehen."
+],
+[
+"Ich habe keine Zeit. Ich komme nicht mit. (Wenn … hätte)",
+"Wenn ich Zeit hätte, würde ich mitkommen."
+],
+[
+"Zuerst esse ich. Dann gehe ich spazieren. (nachdem)",
+"Nachdem ich gegessen habe, gehe ich spazieren."
+],
+[
+"Der Kaffee war sehr heiß. Ich konnte ihn nicht trinken. (so …, dass)",
+"Der Kaffee war so heiß, dass ich ihn nicht trinken konnte."
+],
+[
+"Jemand repariert mein Auto. (lassen)",
+"Ich lasse mein Auto reparieren."
+],
+[
+"Man muss die Rechnung heute bezahlen. (Passiv)",
+"Die Rechnung muss heute bezahlt werden."
+],
+[
+"Das ist die Frau. Ich arbeite mit ihr. (Relativsatz)",
+"Das ist die Frau, mit der ich arbeite."
+],
+[
+"Er spricht Englisch und Deutsch. (nicht nur …, sondern auch)",
+"Er spricht nicht nur Englisch, sondern auch Deutsch."
+],
+[
+"Ich übe viel. Ich spreche besser. (je …, desto)",
+"Je mehr ich übe, desto besser spreche ich."
+],
+[
+"Du musst nicht warten. (brauchen)",
+"Du brauchst nicht zu warten."
+],
+[
+"Wo ist der Bahnhof? (Können Sie mir sagen, …)",
+"Können Sie mir sagen, wo der Bahnhof ist?"
+],
+[
+"Er macht das Fenster auf. Er fragt nicht. (ohne … zu)",
+"Er macht das Fenster auf, ohne zu fragen."
+]
+],
+"teil1": [
+[
+"Wie heißen Sie, und woher kommen Sie?",
+"Ich heiße Tran Khai Hoan, aber alle nennen mich Hoan. Ich komme aus Ninh Binh, einer Stadt südlich von Hanoi, die für ihre Berge und Flüsse bekannt ist.",
+"Bạn tên gì, từ đâu đến?"
+],
+[
+"Wo wohnen Sie zurzeit?",
+"Zurzeit wohne ich in Hanoi, weil ich dort arbeite. Meine Wohnung ist nicht groß, aber sie liegt in der Nähe meiner Firma.",
+"Hiện bạn sống ở đâu?"
+],
+[
+"Was machen Sie beruflich?",
+"Ich arbeite als Programmierer in einer IT-Firma. Die Arbeit macht mir Spaß, obwohl ich manchmal viel Stress habe.",
+"Bạn làm nghề gì?"
+],
+[
+"Erzählen Sie etwas über Ihre Familie.",
+"Meine Eltern leben noch in Ninh Binh. Ich besuche sie so oft wie möglich, meistens am Wochenende.",
+"Kể về gia đình bạn."
+],
+[
+"Wie lange lernen Sie schon Deutsch, und warum?",
+"Ich lerne seit einiger Zeit Deutsch, weil ich in Deutschland eine Ausbildung machen möchte. Das Sprechen fällt mir noch schwer, deshalb übe ich jeden Tag.",
+"Học tiếng Đức bao lâu rồi, vì sao?"
+],
+[
+"Welche anderen Sprachen sprechen Sie?",
+"Meine Muttersprache ist Vietnamesisch. Außerdem spreche ich Englisch, das ich auch an der Universität lerne.",
+"Bạn nói những thứ tiếng nào khác?"
+],
+[
+"Was machen Sie in Ihrer Freizeit?",
+"In meiner Freizeit spiele ich gern Klavier. Dabei kann ich mich nach der Arbeit gut entspannen.",
+"Rảnh bạn làm gì?"
+],
+[
+"Waren Sie schon einmal im Ausland?",
+"Nein, leider noch nicht. Aber ich hoffe, dass ich bald nach Deutschland reisen kann. – Und Sie? Haben Sie schon einmal ein anderes Land besucht?",
+"Bạn từng ra nước ngoài chưa?"
+]
+]
+}

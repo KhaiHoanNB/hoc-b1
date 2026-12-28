@@ -1,0 +1,45 @@
+/**
+ * @OnlyCurrentDoc
+ * Lưu tiến độ trang "30 ngày học B1" vào Google Sheet này. Mỗi người một dòng.
+ * Dán toàn bộ vào Tiện ích mở rộng > Apps Script, rồi Triển khai thành ứng dụng web.
+ */
+const MAX_NGUOI = 40, O = 45000, COT = 6;   // tối đa 40 người; mỗi ô Sheet chứa tối đa 50.000 ký tự
+
+function trang_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let s = ss.getSheetByName("TienDo");
+  if (!s) { s = ss.insertSheet("TienDo"); s.appendRow(["Mã", "Tên", "Học lần cuối", "Số ngày xong", "Số mục đã nhớ", "Dữ liệu (đừng sửa)"]); s.setFrozenRows(1); }
+  return s;
+}
+function dong_(s, ma) {
+  const n = s.getLastRow() - 1; if (n < 1) return 0;
+  const i = s.getRange(2, 1, n, 1).getDisplayValues().findIndex(r => r[0] === "'" + ma || r[0] === ma);
+  return i < 0 ? 0 : i + 2;
+}
+const hopLe_ = ma => /^[a-z0-9]{1,40}$/.test(ma || "");
+const tra_ = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+
+function doGet(e) {
+  const ma = e && e.parameter && e.parameter.ten;
+  if (!hopLe_(ma)) return tra_({ ok: false, loi: "ten" });
+  const s = trang_(), d = dong_(s, ma); if (!d) return tra_({ ok: true, du: null });
+  const n = s.getLastColumn() - COT + 1, t = s.getRange(d, COT, 1, n).getValues()[0].map(x => String(x).replace(/^~/, "")).join("");
+  try { return tra_({ ok: true, du: t ? JSON.parse(t) : null }); } catch (err) { return tra_({ ok: false, loi: "du-lieu" }); }
+}
+function doPost(e) {
+  let o; try { o = JSON.parse(e.postData.contents); } catch (err) { return tra_({ ok: false, loi: "json" }); }
+  if (!hopLe_(o.ten) || !o.du || typeof o.du !== "object") return tra_({ ok: false, loi: "ten" });
+  const t = JSON.stringify(o.du); if (t.length > 900000) return tra_({ ok: false, loi: "qua-lon" });
+  const khoa = LockService.getScriptLock(); khoa.waitLock(20000);
+  try {
+    const s = trang_(); let d = dong_(s, o.ten);
+    if (!d) { if (s.getLastRow() > MAX_NGUOI) return tra_({ ok: false, loi: "du-nguoi" }); d = s.getLastRow() + 1; }
+    const o_ = []; for (let i = 0; i < t.length; i += O) o_.push("~" + t.slice(i, i + O));
+    const can = COT - 1 + o_.length; if (s.getMaxColumns() < can) s.insertColumnsAfter(s.getMaxColumns(), can - s.getMaxColumns());
+    const rong = Math.max(s.getLastColumn() - COT + 1, o_.length), chu = x => String(x || "").replace(/^[=+\-@']+/, "").slice(0, 60);
+    while (o_.length < rong) o_.push("");
+    s.getRange(d, 1, 1, 2).setNumberFormat("@"); s.getRange(d, COT, 1, rong).setNumberFormat("@");
+    s.getRange(d, 1, 1, COT - 1 + rong).setValues([[o.ten, chu(o.goi), new Date(), Number(o.ngay) || 0, Number(o.nho) || 0].concat(o_)]);
+    return tra_({ ok: true });
+  } finally { khoa.releaseLock(); }
+}
