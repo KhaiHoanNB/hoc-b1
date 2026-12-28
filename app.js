@@ -768,30 +768,37 @@ function extraG(b) {
   for (const [k, ids] of M) { const P = cut(ids, 9), [lv, t] = b === "0" ? k.split(" · ") : ["", k]; P.forEach((g, i) => out.push([t + (P.length > 1 ? " " + (i + 1) : ""), lv && "Trình độ " + lv, g])); }
   return out;
 }
+let hay = null;                                 // chữ đã bỏ dấu của từng mục, tính một lần
+const plain = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/ß/g, "ss");
+const linkRow = (href, a, b) => h("li", null, h("a.back.de", { href }, a), b && h("p.vi", null, b));
+const KIND = [
+  ["w", "Từ vựng", "w", () => [...D.words].sort((a, b) => (a[1] || 99) - (b[1] || 99) || b[8] - a[8]), x => [x[3], x[6], x[9]], x => h("li", null, h("p", { lang: "de" }, h("span.de" + (art(x) ? "." + art(x) : ""), null, x[2] ? x[2] + " " : ""), h("span.de", null, x[3]), " ", h("span.muted.small", null, x[11] ? "die " + x[11] : x[4] === "-" ? "" : x[4])), h("p", null, x[6]), x[7] && h("p.vi.small", { lang: "de" }, x[7]), x[9] && h("p.vi.small", null, x[9]))],
+  ["p", "Cụm từ", "p", () => D.phr, x => [x[2], x[3], x[4]], x => h("li", null, h("p.de", { lang: "de" }, x[2]), h("p", null, x[3]), h("p.vi", null, h("span", { lang: "de" }, x[4]), " " + x[5]))],
+  ["v", "Động từ", "v", () => D.vrb, x => x.slice(1, 6), x => h("li", null, h("p.de", { lang: "de" }, `${x[1]} – ${x[4]} – ${x[5]}`), h("p", null, x[2], h("span.muted", null, " · " + x[7])), h("p.vi.small", { lang: "de" }, x[6]))],
+  ["s", "Cấu trúc", "s", () => [...D.gra.values()], x => [x.n, x.m, x.F, x.U], x => linkRow("#cau-" + x.id, x.n, x.m)],
+  ["b", "Ngữ pháp, mẫu câu", "g", () => [...D.doc.values()], x => [x.n, JSON.stringify(x.B)], x => linkRow("#bai-" + x.id, x.n)],
+  ["2", "Nói Teil 2", "a", () => [...D.top.values()].filter(x => x.t === 2), x => [x.de, x.vi, x.g], x => linkRow("#de-" + x.id, `${x.n}. ${x.de}`, x.vi)],
+  ["3", "Nói Teil 3", "b", () => [...D.top.values()].filter(x => x.t === 3), x => [x.de, x.vi, x.g], x => linkRow("#de-" + x.id, `${x.n}. ${x.de}`, x.vi)],
+  ["h", "Bài nghe", "l", () => [...D.hear.values()], x => [x[2], x[3], x[5], x[7]], x => linkRow("#nghe-" + x[0], x[3], `${x[2]} · ${hearMeta(x)}`)],
+  ["e", "Email", "e", () => [...D.wri.values()], x => [x.de, x.vi, x.L[1]], x => linkRow("#email-" + x.id, x.de, x.vi)]
+];
 function viewFind() {
-  const plain = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/ß/g, "ss");
-  const out = h("div"), kb = h("div.row", { style: "margin-bottom:12px" });
-  const sel = (id, lab, opts, key) => h("div", null, h("label.fl", { for: id }, lab), h("select", { id, onchange: e => { F[key] = e.target.value; F.n = 40; list(); } }, opts.map(([v, t]) => h("option", { value: v, selected: F[key] === v }, t))));
-  let tm; const kapBox = sel("fk", "Kapitel", [["", "Tất cả"], ...KAP.slice(1).map((n, i) => [String(i + 1), `${i + 1}. ${n}`]), ["0", KAP[0]]], "k");
+  hay ||= Object.fromEntries(KIND.map(([k, , , all, txt]) => [k, all().map(x => [x, txt(x).map(t => plain(t || "")).join(" | ")])]));
+  const out = h("div"), kb = h("div.row.fkb"), num = {}, chips = {};
+  let tm; const inp = h("input", { type: "search", id: "fq", value: F.q, placeholder: "Gõ từ tiếng Đức hoặc tiếng Việt", "aria-label": "Tìm tiếng Đức hoặc tiếng Việt", autocomplete: "off", spellcheck: "false", oninput: e => { F.q = e.target.value; F.n = 40; clearTimeout(tm); tm = setTimeout(list, 150); } });
+  const kinds = h("div.fkind", { role: "radiogroup", "aria-label": "Loại" }, KIND.map(([k, name, ic]) => chips[k] = h("label", null, h("input", { type: "radio", name: "fk", value: k, checked: F.kind === k, onchange: () => { F.kind = k; F.n = 40; list(); } }), icon(ic), h("span", null, name), num[k] = h("em"))));
+  const stop = (v, short, name) => h("label", { title: name }, h("input", { type: "radio", name: "fkap", value: v, checked: F.k === v, "aria-label": name, onchange: () => { F.k = v; F.n = 40; list(); } }), h("i", null, short));
+  const kname = h("p.fkname", { role: "status" }), line = h("div.fline", null, h("div.fstops", { role: "radiogroup", "aria-label": "Kapitel" }, stop("", "Tất cả", "Tất cả Kapitel"), KAP.slice(1).map((n, i) => stop(String(i + 1), String(i + 1), `Kapitel ${i + 1}: ${n}`)), stop("0", "Nền", KAP[0])), kname);
   const list = () => {
-    const q = plain(F.q.trim()), hit = (...a) => !q || a.some(x => plain(x || "").includes(q)); let R = [], row;
-    kapBox.hidden = F.kind !== "w"; put(kb);
-    if (F.kind === "w") {
-      R = D.words.filter(x => (F.k === "" || x[1] === +F.k) && hit(x[3], x[6], x[9])).sort((a, b) => (a[1] || 99) - (b[1] || 99) || b[8] - a[8]);
-      row = x => h("li", null, h("p", { lang: "de" }, h("span.de" + (art(x) ? "." + art(x) : ""), null, x[2] ? x[2] + " " : ""), h("span.de", null, x[3]), " ", h("span.muted.small", null, x[4])), h("p", null, x[6]), x[7] && h("p.vi.small", { lang: "de" }, x[7]), x[9] && h("p.vi.small", null, x[9]));
-      if (F.k !== "") { const ex = extra(+F.k); if (ex.length) kb.append(h("a.btn", { href: "#them-" + F.k }, `Luyện từ ★★ theo nhóm (còn ${ex.length})`)); }
-    } else if (F.kind === "p") { R = D.phr.filter(x => hit(x[2], x[3], x[4])); row = x => h("li", null, h("p.de", { lang: "de" }, x[2]), h("p", null, x[3]), h("p.vi", null, h("span", { lang: "de" }, x[4]), " " + x[5])); }
-    else if (F.kind === "v") { R = D.vrb.filter(x => hit(...x.slice(1, 6))); row = x => h("li", null, h("p.de", { lang: "de" }, `${x[1]} – ${x[4]} – ${x[5]}`), h("p", null, x[2], h("span.muted", null, " · " + x[7])), h("p.vi.small", { lang: "de" }, x[6])); }
-    else if (F.kind === "s") { R = [...D.gra.values()].filter(x => hit(x.n, x.m, x.F, x.U)); row = x => h("li", null, h("a.back.de", { href: "#cau-" + x.id }, x.n), h("p.vi", null, x.m)); }
-    else if (F.kind === "b") { R = [...D.doc.values()].filter(x => !q || plain(x.n + JSON.stringify(x.B)).includes(q)); row = x => h("li", null, h("a.back.de", { href: "#bai-" + x.id }, x.n)); }
-    else if (F.kind === "h") { R = [...D.hear.values()].filter(x => hit(x[2], x[3], x[5], x[7])); row = x => h("li", null, h("a", { href: "#nghe-" + x[0], lang: "de" }, x[3]), h("p.muted.small", null, `${x[2]} · ${hearMeta(x)}`)); }
-    else if (F.kind === "e") { R = [...D.wri.values()].filter(x => hit(x.de, x.vi, x.L[1])); row = x => h("li", null, h("a.back.de", { href: "#email-" + x.id }, x.de), h("p.vi", null, x.vi)); }
-    else { R = [...D.top.values()].filter(x => x.t === +F.kind && hit(x.de, x.vi, x.g)); row = x => h("li", null, h("a.back.de", { href: "#de-" + x.id }, `${x.n}. ${x.de}`), h("p.vi", null, x.vi)); }
-    put(out, h("p.muted", { role: "status" }, R.length ? `${R.length} kết quả` : "Không tìm thấy. Thử từ ngắn hơn."), R.length ? h("div.card", null, h("ul.lines", null, R.slice(0, F.n).map(row))) : "", R.length > F.n ? h("button", { onclick: () => { F.n += 60; list(); } }, "Xem thêm") : "");
+    const q = plain(F.q.trim()), hit = k => hay[k].filter(([x, t]) => (k !== "w" || F.k === "" || x[1] === +F.k) && (!q || t.includes(q))).map(z => z[0]);
+    let R = []; for (const [k] of KIND) { const r = hit(k); num[k].textContent = r.length; chips[k].classList.toggle("zero", !r.length); if (k === F.kind) R = r; }
+    const row = KIND.find(z => z[0] === F.kind)[5], other = !R.length && q && F.kind === "w" && F.k !== "" ? hay.w.filter(z => z[1].includes(q)).length : 0, best = !R.length && q && KIND.filter(z => +num[z[0]].textContent > 0);
+    line.hidden = F.kind !== "w"; kname.textContent = F.k === "" ? "Đang xem mọi Kapitel" : F.k === "0" ? KAP[0] : `Kapitel ${F.k}: ${KAP[F.k]}`; put(kb);
+    if (F.kind === "w" && F.k !== "") { const ex = extra(+F.k); if (ex.length) kb.append(h("a.btn", { href: "#them-" + F.k }, F.k === "0" ? `Luyện theo nhóm (còn ${ex.length})` : `Luyện từ ★★ theo nhóm (còn ${ex.length})`)); }
+    put(out, h("p.muted", { role: "status" }, R.length ? `${R.length} kết quả` : other ? `Kapitel này không có từ đó.` : best?.length ? `Không có trong mục này. Thử: ${best.map(z => z[1]).join(", ")}.` : "Không tìm thấy. Thử từ ngắn hơn."), other > 0 && h("button.pri", { onclick: () => { line.querySelector("input").click(); } }, `Tìm trong mọi Kapitel (${other} từ)`), R.length ? h("div.card", null, h("ul.lines", null, R.slice(0, F.n).map(row))) : "", R.length > F.n ? h("button", { onclick: () => { F.n += 60; list(); } }, "Xem thêm") : "");
   };
-  page(null, "Tra cứu", h("div.find", null, h("div", null, h("label.fl", { for: "fq" }, "Tìm tiếng Đức hoặc tiếng Việt"), h("input", { type: "search", id: "fq", value: F.q, oninput: e => { F.q = e.target.value; F.n = 40; clearTimeout(tm); tm = setTimeout(list, 150); } })),
-    sel("fg", "Loại", [["w", "Từ vựng"], ["p", "Cụm từ"], ["b", "Bài ngữ pháp, mẫu câu"], ["s", "Cấu trúc"], ["v", "Động từ bất quy tắc"], ["2", "Đề nói Teil 2"], ["3", "Đề nói Teil 3"], ["h", "Bài nghe miễn phí"], ["e", "Đề viết email"]], "kind"), kapBox), kb, out);
-  list();
+  page(null, "Tra cứu", h("div.fbox", null, svg("0 0 24 24", '<path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM16 16l5 5"/>', "ic"), inp), kinds, line, kb, out);
+  list(); for (const e of [kinds, line.firstChild]) { const c = e.querySelector(":checked")?.parentNode; if (c) e.scrollLeft = c.offsetLeft - e.clientWidth / 2 + c.offsetWidth / 2; }
 }
 
 /* ---------- Chuyển trang ---------- */
