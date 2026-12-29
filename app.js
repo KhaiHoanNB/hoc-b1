@@ -290,7 +290,7 @@ function viewDay(d, home) {
   const p = D.plan[d - 1], T = tasksOf(p), left = T.filter(t => !t.extra && !isDone(d, t.k)), mins = left.reduce((a, t) => a + t.min, 0), pr = ratio(p);
   const li = t => { const ok = isDone(d, t.k), open = canDo(p, t); return h("li" + (ok ? ".done" : t === left[0] ? ".next" : open ? "" : ".shut"), null,
     h("span.tick", null, h("input", { type: "checkbox", id: `t${d}${t.k}`, checked: ok, disabled: true, "aria-label": (ok ? "Đã xong: " : "Chưa xong: ") + t.name })),
-    h("a", { href: open ? `#ngay-${d}-${t.k}` : null, "aria-disabled": open ? null : "true" }, h("i.pic", null, open ? icon(t.k) : svg("0 0 24 24", LOCK, "ic")), h("span", null, h("b", null, t.name), h("span.muted.small", null, t.sub)), h("span.min", null, `${t.min} phút`))); };
+    h("a", { href: open ? `#ngay-${d}-${t.k}` : null, "aria-disabled": open ? null : "true" }, h("i.pic", { "data-t": t.k }, icon(t.k), !open && h("i.khoa2", null, svg("0 0 24 24", LOCK, "ic"))), h("span", null, h("b", null, t.name), h("span.muted.small", null, t.sub)), h("span.min", null, `${t.min} phút`))); };
   const known = Object.values(S.c).filter(c => c[0] >= 1).length, stat = (n, t, href) => h(href ? "a" : "div", { href }, h("b", null, String(n)), t);
   const tr = h("div.rail", { "aria-hidden": true }, SC(p.k || 0), h("div.run", { style: `--x:${lastX}` }, train())), week = Math.min(3, Math.floor((d - 1) / 7));
   main.replaceChildren(
@@ -303,7 +303,8 @@ function viewDay(d, home) {
       h("div.stats", null, stat(`${T.filter(t => !t.extra).length - left.length}/${T.filter(t => !t.extra).length}`, "việc đã xong"), stat(known, "mục đã nhớ", "#onlai"), stat(p.d > 1 && isDone(d, "r") ? 0 : Math.min(due().length, REV(p)), "thẻ cần ôn", "#on-han"))), tr),
     h("div.cols", null,
       h("section", null, h("h2", null, "Việc ở trạm này"), left.length > 0 && h("p.muted.small", { style: "margin-bottom:10px" }, "Làm lần lượt từ trên xuống. Xong mục này thì mục sau mở."), h("ul.tasks.stops", null, T.filter(t => !t.extra).map(li)), home && [h("p.muted.small", { id: "sync", style: "margin-top:16px" }, SYNC[syncState]), OUTSIDE && !SHEET && h("p.small", null, h("a", { href: "#onlai" }, "Lưu tiến độ ra file, chuyển sang máy khác"))]),
-      h("aside", null, T.some(t => t.extra) && [h("h2", null, "Làm thêm nếu còn giờ"), h("ul.tasks", null, T.filter(t => t.extra).map(li))], h("h2", null, `Chặng ${week + 1}`), weekLine(week, d))));
+      h("aside", null, T.some(t => t.extra) && [h("h2", null, "Làm thêm nếu còn giờ"), h("ul.tasks", null, T.filter(t => t.extra).map(li))], h("h2", null, `Chặng ${week + 1}`), weekLine(week, d), strip(week, d))));
+  { const n = main.querySelector(".dai [aria-current]"); if (n) n.closest("ul").scrollLeft = n.parentNode.offsetLeft - 16; }
   main.querySelectorAll(".in").forEach(n => [...n.childNodes].forEach(c => { if (c.nodeType === 3) c.remove(); }));
   requestAnimationFrame(() => requestAnimationFrame(() => { lastX = pr; tr.lastChild.style.setProperty("--x", pr); }));
 }
@@ -311,6 +312,28 @@ const WEEKS = [[1, 7], [8, 14], [15, 21], [22, 30]];
 const miniTram = () => { const e = svg("0 0 32 36", '<path d="M6 2h20q5 0 5 6v18q0 5-5 5H6q-5 0-5-5V8q0-6 5-6Z" fill="#ffd02e" stroke="#14211f" stroke-width="2"/><rect x="5" y="8" width="22" height="11" rx="2.500" fill="#17302f"/><path d="M9 8h6l-4 11H6Z" fill="#fff" opacity=".18"/><path d="M11 4.500h10" stroke="#14211f" stroke-width="2" stroke-linecap="round"/><circle cx="8" cy="25" r="2.300" fill="#fff" stroke="#14211f"/><circle cx="24" cy="25" r="2.300" fill="#fff" stroke="#14211f"/><path d="M7 31v3M25 31v3" stroke="#14211f" stroke-width="4" stroke-linecap="round"/>', "mini"); e.setAttribute("aria-hidden", "true"); return e; };
 const weekLine = (i, here) => h("ol.metro", null, D.plan.slice(WEEKS[i][0] - 1, WEEKS[i][1]).map(p => { const x = ratio(p), o = isOpen(p.d); return h("li" + (x === 1 ? ".full" : x > 0 ? ".part" : "") + (p.r ? ".rev" : "") + (p.d === here ? ".now" : "") + (o ? "" : ".shut"), null, p.d === here && miniTram(),
   h(o ? "a" : "div", { href: o ? "#ngay-" + p.d : null, "aria-current": p.d === here ? "true" : null }, h("b", null, "Trạm " + p.d), h("span", { lang: p.r ? null : "de" }, p.r || `${p.k}. ${KAP[p.k]}`), o ? x === 1 ? h("em", null, "Xong") : x > 0 && h("em", null, Math.round(x * 100) + "%") : h("em", { role: "img", "aria-label": "Chưa mở" }, svg("0 0 24 24", LOCK, "ic")))); }));
+/* ---------- Bản đồ hành trình (điện thoại): đường ray uốn qua từng Kapitel, mỗi Kapitel một màu, một cảnh ---------- */
+const themes = p => p.k ? [...new Set(p.g.w.map(a => a[1]))].filter(t => t && !/^từ quan trọng|Deklination|^Nachtdienst/.test(t)).slice(0, 2).join(", ") : { 28: "đọc, viết, nghe", 29: "ba phần nói", 30: "xem lại lần cuối" }[p.d] || "ôn lại cả chặng";
+const stateOf = (p, here) => { const x = ratio(p); return x === 1 ? "xong" : p.d === here ? "day" : isOpen(p.d) ? "mo" : "khoa"; };
+function journey(cur) {
+  const HEAD = 58, ROW = 92, TAIL = 26, X = [22, 78], G = []; let y = 0; const N = [];
+  for (const p of D.plan) { const g = G.at(-1); if (g && g.k === p.k && (p.k || g.d >= 28)) g.L.push(p); else G.push({ k: p.k, d: p.d, L: [p] }); }
+  const secs = G.map(g => {
+    const top = y, on = g.k ? HEAD : 20; g.L.forEach((p, i) => N.push({ p, x: X[(p.d - 1) % 2], y: top + on + ROW * i + ROW / 2 })); y += on + ROW * g.L.length + TAIL;
+    return h("section.kap" + (g.k ? "" : ".ga"), { "data-k": g.k, style: `height:${y - top}px` }, SC(g.k),
+      g.k ? h("h2", null, h("i", null, String(g.k)), h("span", { lang: "de" }, KAP[g.k])) : null,
+      h("ol", null, g.L.map(p => { const st = stateOf(p, cur), go = st !== "khoa", x = ratio(p);
+        return h("li." + st + (p.d % 2 ? "" : ".phai"), null, h(go ? "a" : "div", { href: go ? "#ngay-" + p.d : null, "aria-current": st === "day" ? "true" : null },
+          h("b.nut", null, st === "day" ? miniTram() : null, h("span", null, h("span.an", null, "Trạm "), String(p.d)), st === "xong" ? h("i.tich", { "aria-hidden": true }) : st === "khoa" ? h("i.khoa2", null, svg("0 0 24 24", LOCK, "ic")) : null),
+          h("span.nhan", null, h("b", null, p.r || `Trạm ${p.d}`), h("span", null, themes(p)), st === "day" ? h("em", null, x ? `Học tiếp · ${Math.round(x * 100)}%` : "Bắt đầu") : h("span.an", null, st === "xong" ? "Đã xong" : st === "khoa" ? "Chưa mở" : "")))); })));
+  });
+  const way = L => L.map((n, i) => { if (!i) return `M${n.x} ${n.y}`; const a = L[i - 1], m = (a.y + n.y) / 2; return `C${a.x} ${m} ${n.x} ${m} ${n.x} ${n.y}`; }).join(""), all = way(N), past = way(N.slice(0, cur));
+  const ray = svg(`0 0 100 ${y}`, `<path class="ta" d="${all}"/><path class="nen" d="${all}"/><path class="di" d="${past}"/>`, "ray"); ray.setAttribute("preserveAspectRatio", "none"); ray.style.height = y + "px";
+  return h("div.map", null, secs, ray, h("div.dich", null, h("b", null, "B1"), h("span", null, "Endstation")));
+}
+// Dải thẻ vuốt ngang ở trang Đang học (điện thoại)
+const strip = (i, here) => h("ul.dai", { "aria-label": `Các trạm của chặng ${i + 1}` }, D.plan.slice(WEEKS[i][0] - 1, WEEKS[i][1]).map(p => { const st = stateOf(p, here), go = st !== "khoa";
+  return h("li", null, h(go ? "a" : "div", { class: st, "data-k": p.k, href: go ? "#ngay-" + p.d : null, "aria-current": p.d === here ? "true" : null }, SC(p.k), h("i", null, String(p.d)), h("b", { lang: p.r ? null : "de" }, p.r || KAP[p.k]), h("span", null, st === "xong" ? "Đã xong" : st === "khoa" ? "Chưa mở" : ratio(p) ? Math.round(ratio(p) * 100) + "%" : "Đang mở"))); }));
 function viewPlan() {
   const cur = curDay(), done = D.plan.filter(p => ratio(p) === 1).length, pr = done === 30 ? 1 : (cur - 1 + ratio(D.plan[cur - 1])) / 30;
   const again = main.querySelector(".plan"), tr = train(); if (!again) tr.classList.add("off");
@@ -321,6 +344,7 @@ function viewPlan() {
       h("p.tag", null, done ? `Đã xong ${done}/30 trạm` : "Tuyến học của bạn"), h("h1", { tabindex: -1 }, "Lộ trình 30 trạm"),
       h("p.lead", null, done === 30 ? "Tàu đã tới đích. Chúc bạn thi tốt!" : `Tàu đang ở trạm ${cur}. Xong trạm này mới mở trạm sau.`),
       done < 30 && h("a.btn.go", { href: "#ngay-" + cur }, `Học tiếp trạm ${cur}`)), line),
+    journey(cur),
     h("div.weeks", null, WEEKS.map((_, i) => h("section", null, h("h2", null, `Chặng ${i + 1}`), weekLine(i, cur)))), ticketBook());
   requestAnimationFrame(() => requestAnimationFrame(() => { tr.classList.remove("off"); line.querySelector(".run").style.setProperty("--x", pr); }));
 }
