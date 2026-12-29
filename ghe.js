@@ -57,7 +57,7 @@ window.B1_GHE = ({ list, LOP, V, el, xem, goi, start, gaP, canh }) => {
       for (let i = 0; i < n; i++, k++) decks.append(cho[k] ? seat(cho[k], `toa ${t + 1}, tầng ${i < n / 2 ? "trên" : "dưới"}`, thu(cho[k])) : hide(Object.assign(el("div", "seat none"), { innerHTML: '<span class="pane"></span>' })));
       const door = draw("door", `<i></i><i></i>`); body.append(decks, door);
       if (!t) { const cab = el("div", "cab"); cab.append(draw("cabs", cabin), draw("beam", ""), draw("dest", ledB("B1"))); if (lai) cab.append(seat(lai, "lái tàu", DRIVER, "drv")); else cab.append(draw("seat drv", `<span class="pane">${pet(DRIVER)}</span>`)); body.append(cab); }
-      car.append(draw("roof", t === cars.length - 1 || m !== "dai" ? panto : ""), body, draw("skirt", `<span>${LOP}</span>`), draw("bog b1", bogie), draw("bog b2", bogie)); track.append(car);
+      car.append(draw("roof", (m === "dai" ? t === cars.length - 1 : !t) ? panto : ""), body, draw("skirt", `<span>${LOP}</span>`), draw("bog b1", bogie), draw("bog b2", bogie)); track.append(car);
     });
     gaP.then(() => way.querySelectorAll(".track").forEach(t => { if (canh() && !t.querySelector(".sky")) t.insertAdjacentHTML("afterbegin", canh()); }));
   }
