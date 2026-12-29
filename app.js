@@ -769,6 +769,13 @@ window.addEventListener("message", e => {
   try { const m = JSON.parse(e.data); if (m.listenTo === "configurePlayer" && m.height > 0) f.style.height = Math.min(760, Math.max(170, Math.ceil(m.height))) + "px"; } catch {}
 });
 // Tập Slow German: năm câu Richtig/Falsch tự soạn, chấm ngay tại trang
+// Hướng dẫn mở lời thoại ngay trong trình phát (x[10]: T = chạy theo tiếng, I = văn bản, rỗng = tập này không có)
+const sgHelp = x => h("div.sgh", null, h("h4", null, "Cách mở lời thoại"), x[10] ? h("ol", null,
+  h("li", null, "Nghe hai lần trước đã, chưa nhìn chữ."),
+  h("li", null, "Bấm nút ", h("span.sgk", { role: "img", "aria-label": "ba chấm" }, "•••"), " ở góc dưới bên phải trình phát."),
+  h("li", null, "Chọn mục ", h("b", { lang: "en" }, x[10] === "T" ? "Transcript" : "Episode info"), x[10] === "T" ? ". Chữ tự chạy theo tiếng đang đọc." : ". Lời thoại nằm trong đó, cuộn xuống để đọc tiếp."),
+  h("li", null, "Đọc xong, bấm ", h("span.sgk.on", { role: "img", "aria-label": "ba chấm" }, "•••"), " lần nữa để đóng lại."))
+  : h("p", null, "Riêng tập này trình phát không có sẵn lời thoại. Bạn đọc ở ", h("a", { href: x[4], target: "_blank", rel: "noopener" }, "trang của tập này"), "."));
 function sgCard(id, onres) {
   const x = D.hear.get(id), box = h("div.hqs"), foot = h("div", { role: "status" });
   const show = () => {
@@ -788,8 +795,7 @@ function sgCard(id, onres) {
   return h("section.card.hcard", null, h("h3", { lang: "de" }, x[3]), h("p.muted", null, `${x[2]} · ${hearMeta(x)}`), h("p", null, HOW.S[1]),
     // Trình phát chính thức của Slow German; trang trên Claude chặn khung ngoài nên chỉ có nút mở
     window.B1_LOP && h("iframe.sgp", { src: x[9], title: "Trình phát: " + x[3], allow: "autoplay; encrypted-media; clipboard-write" }),
-    window.B1_LOP && x[10] && h("p.small.muted", null, "Nghe xong muốn xem lời thoại: bấm nút ", h("b", null, "•••"), " trong trình phát, rồi chọn ", h("b", { lang: "en" }, x[10] === "T" ? "Transcript" : "Episode info"), "."),
-    h("p", null, h("a.btn" + (window.B1_LOP ? "" : ".pri"), { href: x[4], target: "_blank", rel: "noopener" }, window.B1_LOP ? x[10] ? "Mở trên Slow German ↗" : "Lời thoại trên Slow German ↗" : "Mở tập này ↗")), box, foot);
+    window.B1_LOP ? sgHelp(x) : h("p", null, h("a.btn.pri", { href: x[4], target: "_blank", rel: "noopener" }, "Mở tập này ↗")), box, foot);
 }
 function hearCard(id, onres) {
   const x = D.hear.get(id); if (x[8]) return sgCard(id, onres);
