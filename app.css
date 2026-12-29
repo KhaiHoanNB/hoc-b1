@@ -262,6 +262,7 @@ main>.fline+.row,main>.fkb{margin-top:16px}main>.fkb:empty{display:none}main>.fk
 @media(max-width:700px){main>.fkind{width:100%;margin-inline:0;scroll-padding:16px}main>.fkind::after{content:"";flex:0 0 1px}main>.fline{width:100%}.fstops{margin-inline:0}}
 .fstops i{position:relative;z-index:1}
 .half{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;border-color:var(--act);background:var(--soft)}.half p{margin:0}
+.hero .tag{margin:0 0 10px;font:600 1.05rem/1.2 var(--head);color:var(--sun);letter-spacing:.02em}
 /* hỏi tên */
 .gate nav{display:none}.gate main{padding-bottom:0}.gate .hero{min-height:calc(100vh - 60px)}.gate .hero .in{padding-top:8vh;display:grid;grid-template-columns:minmax(0,1fr)}
 .ask{display:grid;gap:10px;width:min(420px,100%)}.ask label{color:#fff;font-weight:600}.ask input{border-color:#0000;font-size:1.1rem;min-height:54px}

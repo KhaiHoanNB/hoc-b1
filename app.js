@@ -172,12 +172,12 @@ function page(back, title, ...kids) {
 }
 const bar = p => h("div.bar", { "aria-hidden": true }, h("i", { style: `width:${Math.round(p * 100)}%` }));
 
-const NAMES = { r: "Ôn thẻ đến hạn", i: "Nói Teil 1: giới thiệu bản thân", w: "Từ vựng", p: "Cụm từ", s: "Cấu trúc", v: "Động từ bất quy tắc", g: "Bài trong sách", l: "Luyện nghe", x: "Viết lại câu", m: "Thi thử", a: "", b: "", e: "Viết email", q: "Kiểm tra cuối ngày" };
+const NAMES = { r: "Ôn thẻ đến hạn", i: "Nói Teil 1: giới thiệu bản thân", w: "Từ vựng", p: "Cụm từ", s: "Cấu trúc", v: "Động từ bất quy tắc", g: "Bài trong sách", l: "Luyện nghe", x: "Viết lại câu", m: "Thi thử", a: "", b: "", e: "Viết email", q: "Kiểm tra cuối trạm" };
 function tasksOf(p) {
   const T = [], study = p.k > 0, add = (k, name, sub, min, extra) => T.push({ k, name: name || NAMES[k], sub, min, extra });
   const top = id => D.top.get(id), tn = id => `Teil ${top(id).t}: ${top(id).de}`;
   const all = due().length, n = Math.min(all, REV(p));
-  if (p.d > 1) add("r", null, isDone(p.d, "r") ? "Đã ôn hôm đó" : n ? `${n} thẻ cần nhớ lại nhất hôm nay` : "Chưa có thẻ nào đến hạn", Math.max(2, Math.round(n / 8)));
+  if (p.d > 1) add("r", null, isDone(p.d, "r") ? "Đã ôn ở trạm này" : n ? `${n} thẻ cần nhớ lại nhất hôm nay` : "Chưa có thẻ nào đến hạn", Math.max(2, Math.round(n / 8)));
   if (p.d === 1 || p.d === 7 || p.d === 29) add("i", null, "Tám câu giám khảo hay hỏi", 10);
   if (p.r && p.d >= 28) add("m", { 28: "Thi thử phần viết", 29: "Thi thử phần nói", 30: "Tổng duyệt" }[p.d], { 28: "Đọc, Sprachbausteine, viết; phần nghe ở mục dưới", 29: "Ba phần nói, bấm giờ như thật", 30: "Việc cần xem lại trước ngày thi" }[p.d], { 28: 120, 29: 30, 30: 15 }[p.d]);
   if (study) {
@@ -196,7 +196,7 @@ function tasksOf(p) {
     add("b", "Nói " + tn(b), top(b).vi, 15, true); T[T.length - 1].id = b;
   }
   if (p.e && p.d !== 28) add("e", null, `${D.wri.get(p.e).de}: ${D.wri.get(p.e).vi}`, 30);
-  if (p.d !== 28) add("q", study ? null : "Kiểm tra tổng hợp", S.q[p.d] ? `Lần trước: ${S.q[p.d][1]}/${S.q[p.d][2]} câu đúng` : study ? "15 câu từ bài hôm nay" : "30 câu trộn từ các ngày trước", study ? 5 : 12);
+  if (p.d !== 28) add("q", study ? null : "Kiểm tra tổng hợp", S.q[p.d] ? `Lần trước: ${S.q[p.d][1]}/${S.q[p.d][2]} câu đúng` : study ? "15 câu từ bài ở trạm này" : "30 câu trộn từ các trạm trước", study ? 5 : 12);
   return T;
 }
 const first = p => { const q = D.plan[p.d - 2]; return !q || q.k !== p.k && !(D.plan[p.d - 3]?.k === p.k); };
@@ -213,12 +213,12 @@ const nextTask = p => core(p).find(t => !isDone(p.d, t.k));
 const canDo = (p, t) => t.extra || isDone(p.d, t.k) || t.k === nextTask(p)?.k || (p.d === 28 && t.k === "l");
 function taskLocked(p, t) {
   const n = nextTask(p);
-  page(["#ngay-" + p.d, "Ngày " + p.d], t.name, h("section.card.locked", null, h("span.lvi", null, svg("0 0 24 24", LOCK, "ic")), h("div", null, h("h3", null, "Mục này chưa mở"), h("p", null, `Làm xong “${n.name}” trước nhé.`))), h("div.row", null, h("a.btn.pri", { href: `#ngay-${p.d}-${n.k}` }, "Học: " + n.name), h("a.btn", { href: "#ngay-" + p.d }, "Việc hôm nay")));
+  page(["#ngay-" + p.d, "Trạm " + p.d], t.name, h("section.card.locked", null, h("span.lvi", null, svg("0 0 24 24", LOCK, "ic")), h("div", null, h("h3", null, "Mục này chưa mở"), h("p", null, `Làm xong “${n.name}” trước nhé.`))), h("div.row", null, h("a.btn.pri", { href: `#ngay-${p.d}-${n.k}` }, "Học: " + n.name), h("a.btn", { href: "#ngay-" + p.d }, "Việc ở trạm này")));
 }
 function viewLocked(d) {
   const c = curDay(), left = core(D.plan[c - 1]).filter(t => !isDone(c, t.k));
-  page(["#lotrinh", "Lộ trình"], `Ngày ${d} chưa mở`, h("section.card.locked", null, h("span.lvi", null, svg("0 0 24 24", LOCK, "ic")), h("div", null, h("h3", null, d === c + 1 ? `Xong ngày ${c} là mở được ngày ${d}` : `Bạn đang ở ngày ${c}, học lần lượt tới ngày ${d} nhé`), h("p.muted", null, `Ngày ${c} còn ${left.length} việc:`), h("ul.lines", null, left.map(t => h("li", null, t.name))))),
-    h("div.row", null, h("a.btn.pri", { href: "#ngay-" + c }, `Học tiếp ngày ${c}`), h("a.btn", { href: "#lotrinh" }, "Xem lộ trình")));
+  page(["#lotrinh", "Lộ trình"], `Trạm ${d} chưa mở`, h("section.card.locked", null, h("span.lvi", null, svg("0 0 24 24", LOCK, "ic")), h("div", null, h("h3", null, d === c + 1 ? `Xong trạm ${c} là mở được trạm ${d}` : `Bạn đang ở trạm ${c}, học lần lượt tới trạm ${d} nhé`), h("p.muted", null, `Trạm ${c} còn ${left.length} việc:`), h("ul.lines", null, left.map(t => h("li", null, t.name))))),
+    h("div.row", null, h("a.btn.pri", { href: "#ngay-" + c }, `Học tiếp trạm ${c}`), h("a.btn", { href: "#lotrinh" }, "Xem lộ trình")));
 }
 let lastX = 0;                                  // tàu chạy tiếp từ chỗ cũ
 function viewDay(d, home) {
@@ -226,31 +226,29 @@ function viewDay(d, home) {
   const li = t => { const ok = isDone(d, t.k), open = canDo(p, t); return h("li" + (ok ? ".done" : t === left[0] ? ".next" : open ? "" : ".shut"), null,
     h("span.tick", null, h("input", { type: "checkbox", id: `t${d}${t.k}`, checked: ok, disabled: true, "aria-label": (ok ? "Đã xong: " : "Chưa xong: ") + t.name })),
     h("a", { href: open ? `#ngay-${d}-${t.k}` : null, "aria-disabled": open ? null : "true" }, h("i.pic", null, open ? icon(t.k) : svg("0 0 24 24", LOCK, "ic")), h("span", null, h("b", null, t.name), h("span.muted.small", null, t.sub)), h("span.min", null, `${t.min} phút`))); };
-  const st = started(), sched = st ? Math.min(30, today() - st + 1) : 0;
-  const lag = home && st && sched > d ? `Theo lịch hôm nay là ngày ${sched}. Cứ học tiếp từ ngày ${d}, đừng bỏ qua bài.` : null;
   const known = Object.values(S.c).filter(c => c[0] >= 1).length, stat = (n, t, href) => h(href ? "a" : "div", { href }, h("b", null, String(n)), t);
   const tr = h("div.rail", { "aria-hidden": true }, h("div.run", { style: `--x:${lastX}` }, train())), week = Math.min(3, Math.floor((d - 1) / 7));
   main.replaceChildren(
     h("section.hero", null, h("div.in", null,
-      !home && h("a.back", { href: "#lotrinh" }, "← Lộ trình"),
-      h("div.sign", null, h("span", null, `Ngày ${d}`), h("h1", { tabindex: -1, lang: p.r ? null : "de" }, p.r || KAP[p.k])),
+      home ? h("p.tag", null, "30 trạm ôn thi B1") : h("a.back", { href: "#lotrinh" }, "← Lộ trình"),
+      h("div.sign", null, h("span", null, `Trạm ${d}`), h("h1", { tabindex: -1, lang: p.r ? null : "de" }, p.r || KAP[p.k])),
       home && window.B1_NAME && h("p.hi", null, `Chào ${window.B1_NAME}!`),
-      h("p.lead", null, left.length ? `Còn ${left.length} việc, khoảng ${mins} phút.` : "Bạn đã xong ngày này.", lag ? " " + lag : ""),
-      h("div.row", null, left.length ? h("a.btn.go", { href: `#ngay-${d}-${left[0].k}` }, (left.length === core(p).length ? "Bắt đầu: " : "Học tiếp: ") + left[0].name) : d < 30 && h("a.btn.go", { href: "#ngay-" + (d + 1) }, `Sang ngày ${d + 1}`)),
-      h("div.stats", null, stat(`${T.filter(t => !t.extra).length - left.length}/${T.filter(t => !t.extra).length}`, "việc đã xong"), stat(known, "mục đã nhớ", "#onlai"), stat(p.d > 1 && isDone(d, "r") ? 0 : Math.min(due().length, REV(p)), "thẻ ôn hôm nay", "#on-han"))), tr),
+      h("p.lead", null, left.length ? `Còn ${left.length} việc, khoảng ${mins} phút.` : "Bạn đã xong trạm này."),
+      h("div.row", null, left.length ? h("a.btn.go", { href: `#ngay-${d}-${left[0].k}` }, (left.length === core(p).length ? "Bắt đầu: " : "Học tiếp: ") + left[0].name) : d < 30 && h("a.btn.go", { href: "#ngay-" + (d + 1) }, `Tới trạm ${d + 1}`)),
+      h("div.stats", null, stat(`${T.filter(t => !t.extra).length - left.length}/${T.filter(t => !t.extra).length}`, "việc đã xong"), stat(known, "mục đã nhớ", "#onlai"), stat(p.d > 1 && isDone(d, "r") ? 0 : Math.min(due().length, REV(p)), "thẻ cần ôn", "#on-han"))), tr),
     h("div.cols", null,
-      h("section", null, h("h2", null, "Việc hôm nay"), left.length > 0 && h("p.muted.small", { style: "margin-bottom:10px" }, "Làm lần lượt từ trên xuống. Xong mục này thì mục sau mở."), h("ul.tasks.stops", null, T.filter(t => !t.extra).map(li)), home && [h("p.muted.small", { id: "sync", style: "margin-top:16px" }, SYNC[syncState]), OUTSIDE && h("p.small", null, h("a", { href: "#onlai" }, "Lưu tiến độ ra file, chuyển sang máy khác"))]),
-      h("aside", null, T.some(t => t.extra) && [h("h2", null, "Làm thêm nếu còn giờ"), h("ul.tasks", null, T.filter(t => t.extra).map(li))], h("h2", null, `Tuần ${week + 1}`), weekLine(week, d))));
+      h("section", null, h("h2", null, "Việc ở trạm này"), left.length > 0 && h("p.muted.small", { style: "margin-bottom:10px" }, "Làm lần lượt từ trên xuống. Xong mục này thì mục sau mở."), h("ul.tasks.stops", null, T.filter(t => !t.extra).map(li)), home && [h("p.muted.small", { id: "sync", style: "margin-top:16px" }, SYNC[syncState]), OUTSIDE && h("p.small", null, h("a", { href: "#onlai" }, "Lưu tiến độ ra file, chuyển sang máy khác"))]),
+      h("aside", null, T.some(t => t.extra) && [h("h2", null, "Làm thêm nếu còn giờ"), h("ul.tasks", null, T.filter(t => t.extra).map(li))], h("h2", null, `Chặng ${week + 1}`), weekLine(week, d))));
   main.querySelectorAll(".in").forEach(n => [...n.childNodes].forEach(c => { if (c.nodeType === 3) c.remove(); }));
   requestAnimationFrame(() => requestAnimationFrame(() => { lastX = pr; tr.firstChild.style.setProperty("--x", pr); }));
 }
 const WEEKS = [[1, 7], [8, 14], [15, 21], [22, 30]];
 const weekLine = (i, here) => h("ol.metro", null, D.plan.slice(WEEKS[i][0] - 1, WEEKS[i][1]).map(p => { const x = ratio(p), o = isOpen(p.d); return h("li" + (x === 1 ? ".full" : x > 0 ? ".part" : "") + (p.r ? ".rev" : "") + (p.d === here ? ".now" : "") + (o ? "" : ".shut"), null,
-  h(o ? "a" : "div", { href: o ? "#ngay-" + p.d : null, "aria-current": p.d === here ? "true" : null }, h("b", null, "Ngày " + p.d), h("span", { lang: p.r ? null : "de" }, p.r || `${p.k}. ${KAP[p.k]}`), o ? x === 1 ? h("em", null, "Xong") : x > 0 && h("em", null, Math.round(x * 100) + "%") : h("em", { role: "img", "aria-label": "Chưa mở" }, svg("0 0 24 24", LOCK, "ic")))); }));
+  h(o ? "a" : "div", { href: o ? "#ngay-" + p.d : null, "aria-current": p.d === here ? "true" : null }, h("b", null, "Trạm " + p.d), h("span", { lang: p.r ? null : "de" }, p.r || `${p.k}. ${KAP[p.k]}`), o ? x === 1 ? h("em", null, "Xong") : x > 0 && h("em", null, Math.round(x * 100) + "%") : h("em", { role: "img", "aria-label": "Chưa mở" }, svg("0 0 24 24", LOCK, "ic")))); }));
 function viewPlan() {
   const cur = curDay(), done = D.plan.filter(p => ratio(p) === 1).length;
-  page(null, "Lộ trình 30 ngày", h("p.muted", null, `Đã xong ${done}/30 ngày. Học lần lượt: xong ngày này mới mở ngày sau.`), bar(done / 30),
-    h("div.weeks", null, WEEKS.map((_, i) => h("section", null, h("h2", null, `Tuần ${i + 1}`), weekLine(i, cur)))));
+  page(null, "Lộ trình 30 trạm", h("p.muted", null, `Đã xong ${done}/30 trạm. Học lần lượt: xong trạm này mới mở trạm sau.`), bar(done / 30),
+    h("div.weeks", null, WEEKS.map((_, i) => h("section", null, h("h2", null, `Chặng ${i + 1}`), weekLine(i, cur)))));
 }
 
 /* ---------- Thẻ ghi nhớ ---------- */
@@ -708,8 +706,8 @@ function hearOne(id) {
   page(["#nghe", "Tất cả bài nghe"], HOW[x[1]][0], hearCard(id), afterHear(), nx && h("p", null, h("a.btn", { href: "#nghe-" + nx[0] }, `Bài ${x[2]} tiếp theo: ${nx[3]}`)));
 }
 function mock(d, back, done) {
-  const L = { 28: [["Đọc và Sprachbausteine, 90 phút", "Làm một mạch, không tra từ điển."], ["Nghe, khoảng 30 phút", "Teil 1 nghe một lần, Teil 2 và Teil 3 nghe hai lần."], ["Viết, 30 phút", "Một email đủ bốn ý."], ["Tự chấm", "Phần viết cần 135/225 điểm. Ghi lại phần yếu nhất để ôn ngày 30."]],
-    29: [["Teil 1, 3 phút", "Giới thiệu bản thân và hỏi lại người thi cùng."], ["Teil 2, 6 phút", "Mở đề nói hôm nay, nói trước rồi mới xem mẫu."], ["Teil 3, 6 phút", "Lên kế hoạch, chốt từng điểm."], ["Nghe lại", "Ghi âm bằng điện thoại, tìm ba lỗi lặp lại nhiều nhất. Phần nói cần 45/75 điểm."]],
+  const L = { 28: [["Đọc và Sprachbausteine, 90 phút", "Làm một mạch, không tra từ điển."], ["Nghe, khoảng 30 phút", "Teil 1 nghe một lần, Teil 2 và Teil 3 nghe hai lần."], ["Viết, 30 phút", "Một email đủ bốn ý."], ["Tự chấm", "Phần viết cần 135/225 điểm. Ghi lại phần yếu nhất để ôn ở trạm 30."]],
+    29: [["Teil 1, 3 phút", "Giới thiệu bản thân và hỏi lại người thi cùng."], ["Teil 2, 6 phút", "Mở đề nói của trạm này, nói trước rồi mới xem mẫu."], ["Teil 3, 6 phút", "Lên kế hoạch, chốt từng điểm."], ["Nghe lại", "Ghi âm bằng điện thoại, tìm ba lỗi lặp lại nhiều nhất. Phần nói cần 45/75 điểm."]],
     30: [["Ôn mục yếu", "Vào Ôn lại, chọn Mục hay quên."], D.extra.errors ? ["Xem lại lỗi của mình", "Danh sách lỗi hay mắc nằm trong phần Ôn lại."] : ["Xem lại bài viết đã sửa", "Đọc lại các chỗ từng viết sai."], ["Đọc lại hai email và hai đề nói tốt nhất", "Không học thêm bài mới."], ["Chuẩn bị ngày thi", "Giấy tờ, bút, đường đi, ngủ đủ."]] }[d];
   page(back, { 28: "Thi thử phần viết", 29: "Thi thử phần nói", 30: "Tổng duyệt" }[d], h("section.card", null, h("ol", null, L.map(([a, b]) => h("li", { style: "margin-bottom:8px" }, h("b", null, a), h("br"), b)))),
     d === 28 && [h("p", null, "Dùng Übungstest 1 chính thức của telc: tải miễn phí, có đủ đề đọc, Sprachbausteine, nghe kèm audio, viết và đáp án. Tải sẵn từ hôm trước."), h("div.row", { style: "margin-bottom:14px" }, ext(D.hear.get("f2")[4], "Tải đề telc"), h("a.btn", { href: "#ngay-28-l" }, "Ghi kết quả nghe"), h("a.btn", { href: "#email-" + D.plan[27].e }, "Đề viết khác"))],
@@ -718,7 +716,7 @@ function mock(d, back, done) {
     h("button.pri", { onclick: () => { done(); location.hash = back[0]; } }, "Đã làm xong"));
 }
 function runTask(d, k, sub) {
-  const p = D.plan[d - 1], back = ["#ngay-" + d, "Ngày " + d], done = () => setDone(d, k), t = tasksOf(p).find(t => t.k === k);
+  const p = D.plan[d - 1], back = ["#ngay-" + d, "Trạm " + d], done = () => setDone(d, k), t = tasksOf(p).find(t => t.k === k);
   if (!p || !t) return viewDay(d);
   if (!canDo(p, t)) return taskLocked(p, t);
   const need = L => L.filter(id => !S.c[id] || S.c[id][0] === 0);
@@ -741,10 +739,10 @@ function runTask(d, k, sub) {
 function viewReview() {
   const again = [...D.hear.keys()].filter(i => S.q["h" + i]?.[1] === 1), a = due(), b = weak(), n = Object.keys(S.c).length, known = Object.values(S.c).filter(c => c[0] >= 3).length;
   const it = (href, name, sub) => h("li", null, h("a", { href }, h("span", null, h("b", null, name), h("span.muted.small", null, sub))));
-  page(null, "Ôn lại", h("p.muted", null, n ? `Đã học ${n} thẻ, nhớ chắc ${known}.` : "Học bài ngày 1 trước, thẻ sẽ tự xuất hiện ở đây."),
+  page(null, "Ôn lại", h("p.muted", null, n ? `Đã học ${n} thẻ, nhớ chắc ${known}.` : "Học trạm 1 trước, thẻ sẽ tự xuất hiện ở đây."),
     h("ul.tiles.two", null, it("#on-han", "Thẻ đến hạn", a.length > 80 ? `${a.length} thẻ, mỗi lượt 80 thẻ cần nhất` : `${a.length} thẻ`), it("#on-yeu", "Mục hay quên", `${b.length} mục từng sai`)),
     h("h2", null, "Luyện riêng từng dạng"), h("ul.tiles", null, it("#on-cloze", "Điền từ vào câu", "20 câu, gõ từ còn thiếu"), it("#on-order", "Sắp xếp câu", "15 câu"), it("#on-plural", "Số nhiều", "20 danh từ"), it("#on-art", "der, die hay das", "20 danh từ, ưu tiên từ đã học"), it("#on-prep", "Giới từ đi kèm", "20 câu điền giới từ"), it("#on-verb", "Präteritum và Perfekt", "20 câu với động từ bất quy tắc"), it("#on-both", "Ba dạng động từ", "Viết cả Präteritum và Perfekt, 20 động từ"), it("#on-vperf", "Đổi câu sang Perfekt", "15 câu"), it("#on-trans", "Dịch câu có cụm từ", "15 câu Việt sang Đức"), it("#on-gram", "Cấu trúc câu", "20 câu điền từ và viết lại"), it("#on-rw", "Viết lại câu", "15 câu, có đáp án")),
-    h("h2", null, "Học thêm ngoài lịch"), h("ul.tiles", null, it("#them-0", "Danh từ nền A1–B1", "462 từ, chia nhóm theo chủ đề"), it("#them-p", "Cụm từ ít gặp hơn", "96 cụm, chia nhóm theo loại"), it("#nghe", "Tất cả bài nghe", `${D.hear.size} bài, chia theo Teil 1, 2, 3`), it("#bai-dd", "der, die, das theo đuôi", "Bảng quy tắc và cách học"), it("#bai-gt", "Giới từ và các cách", "Dativ, Akkusativ, Genitiv, hai cách"), it("#bai-mc", "Mẫu câu nói và viết", "Dùng cho cả ba phần nói và email")),
+    h("h2", null, "Học thêm ngoài lộ trình"), h("ul.tiles", null, it("#them-0", "Danh từ nền A1–B1", "462 từ, chia nhóm theo chủ đề"), it("#them-p", "Cụm từ ít gặp hơn", "96 cụm, chia nhóm theo loại"), it("#nghe", "Tất cả bài nghe", `${D.hear.size} bài, chia theo Teil 1, 2, 3`), it("#bai-dd", "der, die, das theo đuôi", "Bảng quy tắc và cách học"), it("#bai-gt", "Giới từ và các cách", "Dativ, Akkusativ, Genitiv, hai cách"), it("#bai-mc", "Mẫu câu nói và viết", "Dùng cho cả ba phần nói và email")),
     again.length > 0 && [h("h2", null, "Bài nghe cần nghe lại"), h("ul.gro", null, again.map(hearLink))],
     D.extra.errors && [h("h2", null, "Lỗi bạn hay mắc"), h("div.card", null, h("ul.lines", null, D.extra.errors.map(([x, y, z]) => h("li", null, h("p", { lang: "de" }, h("s.muted", null, x), " → ", h("span.de", null, y)), h("p.vi", null, z)))))],
     h("h2", null, "Tiến độ"), moveBox());

@@ -1,6 +1,8 @@
-# 30 ngày học B1
+# Nächster Halt: B1
 
-Trang ôn thi telc Deutsch B1 cho người Việt: từ vựng, cụm từ, cấu trúc, động từ bất quy tắc, luyện nghe, nói và viết trong 30 ngày.
+**30 trạm ôn thi B1 · K49**
+
+Trang ôn thi telc Deutsch B1 cho người Việt: từ vựng, cụm từ, cấu trúc, động từ bất quy tắc, luyện nghe, nói và viết, chia thành 30 trạm.
 
 ## Đưa lên GitHub Pages
 

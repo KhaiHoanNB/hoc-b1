@@ -25,7 +25,7 @@
   const saved = find(get(LAST)); if (saved) return start(saved);
   document.body.classList.add("gate");
   const hero = el("section", "hero"), box = el("div", "in"), sign = el("div", "sign"), f = el("form", "ask"), lab = el("label", "", "Gõ tên của bạn"), inp = el("input"), go = el("button", "go", "Vào học"), msg = el("p", "gmsg");
-  sign.append(el("span", "", "Lớp " + LOP), el("h1", "", "Bạn là ai?"));
+  sign.append(el("span", "", LOP + " · 30 trạm ôn thi B1"), el("h1", "", "Bạn là ai?"));
   Object.assign(inp, { type: "text", id: "ten", autocomplete: "off", spellcheck: false, required: true, maxLength: 40 }); lab.htmlFor = "ten"; msg.setAttribute("role", "alert");
   f.append(lab, inp, go, msg); box.append(sign, f); hero.append(box); main.replaceChildren(hero); inp.focus();
   inp.oninput = () => { msg.textContent = ""; };
