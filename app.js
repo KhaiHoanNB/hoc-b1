@@ -312,31 +312,37 @@ const WEEKS = [[1, 7], [8, 14], [15, 21], [22, 30]];
 const miniTram = () => { const e = svg("0 0 32 36", '<path d="M6 2h20q5 0 5 6v18q0 5-5 5H6q-5 0-5-5V8q0-6 5-6Z" fill="#ffd02e" stroke="#14211f" stroke-width="2"/><rect x="5" y="8" width="22" height="11" rx="2.500" fill="#17302f"/><path d="M9 8h6l-4 11H6Z" fill="#fff" opacity=".18"/><path d="M11 4.500h10" stroke="#14211f" stroke-width="2" stroke-linecap="round"/><circle cx="8" cy="25" r="2.300" fill="#fff" stroke="#14211f"/><circle cx="24" cy="25" r="2.300" fill="#fff" stroke="#14211f"/><path d="M7 31v3M25 31v3" stroke="#14211f" stroke-width="4" stroke-linecap="round"/>', "mini"); e.setAttribute("aria-hidden", "true"); return e; };
 const weekLine = (i, here) => h("ol.metro", null, D.plan.slice(WEEKS[i][0] - 1, WEEKS[i][1]).map(p => { const x = ratio(p), o = isOpen(p.d); return h("li" + (x === 1 ? ".full" : x > 0 ? ".part" : "") + (p.r ? ".rev" : "") + (p.d === here ? ".now" : "") + (o ? "" : ".shut"), null, p.d === here && miniTram(),
   h(o ? "a" : "div", { href: o ? "#ngay-" + p.d : null, "aria-current": p.d === here ? "true" : null }, h("b", null, "Trạm " + p.d), h("span", { lang: p.r ? null : "de" }, p.r || `${p.k}. ${KAP[p.k]}`), o ? x === 1 ? h("em", null, "Xong") : x > 0 && h("em", null, Math.round(x * 100) + "%") : h("em", { role: "img", "aria-label": "Chưa mở" }, svg("0 0 24 24", LOCK, "ic")))); }));
-/* ---------- Bản đồ hành trình (điện thoại): đường ray uốn qua từng Kapitel, mỗi Kapitel một màu, một cảnh ---------- */
+/* ---------- Lộ trình trên điện thoại: vuốt ngang từng chặng, mỗi Kapitel một thẻ trắng ---------- */
 const themes = p => p.k ? [...new Set(p.g.w.map(a => a[1]))].filter(t => t && !/^từ quan trọng|Deklination|^Nachtdienst/.test(t)).slice(0, 2).join(", ") : { 28: "đọc, viết, nghe", 29: "ba phần nói", 30: "xem lại lần cuối" }[p.d] || "ôn lại cả chặng";
 const stateOf = (p, here) => { const x = ratio(p); return x === 1 ? "xong" : p.d === here ? "day" : isOpen(p.d) ? "mo" : "khoa"; };
+let legNow = -1;                                // chặng đang xem; -1 là chặng đang học
+const up1 = t => t[0].toUpperCase() + t.slice(1);
 function journey(cur) {
-  const HEAD = 58, ROW = 92, TAIL = 26, X = [22, 78], G = []; let y = 0; const N = [];
-  for (const p of D.plan) { const g = G.at(-1); if (g && g.k === p.k && (p.k || g.d >= 28)) g.L.push(p); else G.push({ k: p.k, d: p.d, L: [p] }); }
-  const secs = G.map(g => {
-    const top = y, on = g.k ? HEAD : 20; g.L.forEach((p, i) => N.push({ p, x: X[(p.d - 1) % 2], y: top + on + ROW * i + ROW / 2 })); y += on + ROW * g.L.length + TAIL;
-    return h("section.kap" + (g.k ? "" : ".ga"), { "data-k": g.k, style: `height:${y - top}px` }, SC(g.k),
-      g.k ? h("h2", null, h("i", null, String(g.k)), h("span", { lang: "de" }, KAP[g.k])) : null,
-      h("ol", null, g.L.map(p => { const st = stateOf(p, cur), go = st !== "khoa", x = ratio(p);
-        return h("li." + st + (p.d % 2 ? "" : ".phai"), null, h(go ? "a" : "div", { href: go ? "#ngay-" + p.d : null, "aria-current": st === "day" ? "true" : null },
-          h("b.nut", null, st === "day" ? miniTram() : null, h("span", null, h("span.an", null, "Trạm "), String(p.d)), st === "xong" ? h("i.tich", { "aria-hidden": true }) : st === "khoa" ? h("i.khoa2", null, svg("0 0 24 24", LOCK, "ic")) : null),
-          h("span.nhan", null, h("b", null, p.r || `Trạm ${p.d}`), h("span", null, themes(p)), st === "day" ? h("em", null, x ? `Học tiếp · ${Math.round(x * 100)}%` : "Bắt đầu") : h("span.an", null, st === "xong" ? "Đã xong" : st === "khoa" ? "Chưa mở" : "")))); })));
-  });
-  const way = L => L.map((n, i) => { if (!i) return `M${n.x} ${n.y}`; const a = L[i - 1], m = (a.y + n.y) / 2; return `C${a.x} ${m} ${n.x} ${m} ${n.x} ${n.y}`; }).join(""), all = way(N), past = way(N.slice(0, cur));
-  const ray = svg(`0 0 100 ${y}`, `<path class="ta" d="${all}"/><path class="nen" d="${all}"/><path class="di" d="${past}"/>`, "ray"); ray.setAttribute("preserveAspectRatio", "none"); ray.style.height = y + "px";
-  return h("div.map", null, secs, ray, h("div.dich", null, h("b", null, "B1"), h("span", null, "Endstation")));
+  const home = WEEKS.findIndex(([a, b]) => cur >= a && cur <= b), at = legNow < 0 ? home : legNow;
+  const row = p => { const st = stateOf(p, cur), go = st !== "khoa", x = ratio(p);
+    return h("li." + st, null, h(go ? "a" : "div", { "data-k": p.k, href: go ? "#ngay-" + p.d : null, "aria-current": st === "day" ? "true" : null },
+      h("i.so", null, h("span.an", null, "Trạm "), String(p.d)), h("span.ten", null, h("b", null, p.r || up1(themes(p))), p.k ? null : h("span", null, up1(themes(p))), st === "day" && x > 0 && bar(x)),
+      st === "day" ? h("em", null, x ? `${Math.round(x * 100)}%` : "Bắt đầu") : st === "xong" ? h("i.tich", null, h("span.an", null, "Đã xong")) : st === "khoa" ? h("i.lock", null, h("span.an", null, "Chưa mở"), svg("0 0 24 24", LOCK, "ic")) : null)); };
+  const pages = WEEKS.map(([a, b], i) => { const G = []; for (const p of D.plan.slice(a - 1, b)) { const g = G.at(-1); if (g && g.k === p.k) g.L.push(p); else G.push({ k: p.k, L: [p] }); }
+    return h("section.pg", { "aria-label": `Chặng ${i + 1}` }, G.map(g => h("div.the", { "data-k": g.k }, g.k ? h("h2", null, h("span", null, `Kapitel ${g.k}`), h("b", { lang: "de" }, KAP[g.k])) : null, h("ol", null, g.L.map(row))))); });
+  const box = h("div.leg", null, pages), calm = matchMedia("(prefers-reduced-motion:reduce)").matches, xOf = i => pages[i].offsetLeft - pages[0].offsetLeft;
+  const tabs = WEEKS.map(([a, b], i) => { const L = D.plan.slice(a - 1, b), n = L.filter(p => ratio(p) === 1).length;
+    return h("button" + (n === L.length ? ".het" : ""), { type: "button", onclick: () => box.scrollTo({ left: xOf(i), behavior: calm ? "auto" : "smooth" }) }, h("i"), h("b", null, `Chặng ${i + 1}`), h("span", null, n === L.length ? "Xong" : `${n}/${L.length} trạm`)); });
+  const tau = train(), top = h("div.legs", { role: "group", "aria-label": "Chọn chặng" }, tau, tabs); tau.classList.replace("train", "taunho");
+  let raf = 0;
+  const follow = () => { raf = 0; const w = xOf(1); if (!w) return; const x = Math.max(0, Math.min(3, box.scrollLeft / w)), i = Math.floor(x), H = k => pages[Math.min(3, k)].offsetHeight, on = Math.round(x);
+    top.style.setProperty("--p", x); box.style.height = H(i) + (H(i + 1) - H(i)) * (x - i) + "px"; tabs.forEach((t, k) => t.setAttribute("aria-pressed", k === on ? "true" : "false")); legNow = on; };
+  box.addEventListener("scroll", () => { raf ||= requestAnimationFrame(follow); }, { passive: true });
+  let w0 = 0; new ResizeObserver(() => requestAnimationFrame(() => { if (box.clientWidth !== w0) { const to = w0 ? legNow : at; w0 = box.clientWidth; if (w0) { box.scrollLeft = xOf(to); follow(); } } })).observe(box);
+  return h("div.map", null, top, box);
 }
 // Dải thẻ vuốt ngang ở trang Đang học (điện thoại)
 const strip = (i, here) => h("ul.dai", { "aria-label": `Các trạm của chặng ${i + 1}` }, D.plan.slice(WEEKS[i][0] - 1, WEEKS[i][1]).map(p => { const st = stateOf(p, here), go = st !== "khoa";
   return h("li", null, h(go ? "a" : "div", { class: st, "data-k": p.k, href: go ? "#ngay-" + p.d : null, "aria-current": p.d === here ? "true" : null }, SC(p.k), h("i", null, String(p.d)), h("b", { lang: p.r ? null : "de" }, p.r || KAP[p.k]), h("span", null, st === "xong" ? "Đã xong" : st === "khoa" ? "Chưa mở" : ratio(p) ? Math.round(ratio(p) * 100) + "%" : "Đang mở"))); }));
 function viewPlan() {
   const cur = curDay(), done = D.plan.filter(p => ratio(p) === 1).length, pr = done === 30 ? 1 : (cur - 1 + ratio(D.plan[cur - 1])) / 30;
-  const again = main.querySelector(".plan"), tr = train(); if (!again) tr.classList.add("off");
+  const again = main.querySelector(".plan"); if (!again) legNow = -1;
+  const tr = train(); if (!again) tr.classList.add("off");
   const line = h("div.rail", { "aria-hidden": true }, SC(0), h("div.run", { style: `--x:${again ? again.dataset.x : pr}` }, tr, h("div.goal", null, h("b", null, "B1")),
     h("div.pts", null, D.plan.map(p => h("i" + (ratio(p) === 1 ? ".in1" : p.d === cur ? ".at" : "") + (p.d % 7 === 0 && p.d < 28 ? ".big" : ""), { style: `--p:${(p.d - 1) / 30}` }, p.d % 7 === 0 && p.d < 28 ? String(p.d) : null)))));
   main.replaceChildren(
