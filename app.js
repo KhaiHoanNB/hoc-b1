@@ -243,12 +243,24 @@ function viewDay(d, home) {
   requestAnimationFrame(() => requestAnimationFrame(() => { lastX = pr; tr.firstChild.style.setProperty("--x", pr); }));
 }
 const WEEKS = [[1, 7], [8, 14], [15, 21], [22, 30]];
-const weekLine = (i, here) => h("ol.metro", null, D.plan.slice(WEEKS[i][0] - 1, WEEKS[i][1]).map(p => { const x = ratio(p), o = isOpen(p.d); return h("li" + (x === 1 ? ".full" : x > 0 ? ".part" : "") + (p.r ? ".rev" : "") + (p.d === here ? ".now" : "") + (o ? "" : ".shut"), null,
+const miniTram = () => { const e = svg("0 0 32 36", '<path d="M6 2h20q5 0 5 6v18q0 5-5 5H6q-5 0-5-5V8q0-6 5-6Z" fill="#ffd02e" stroke="#14211f" stroke-width="2"/><rect x="5" y="8" width="22" height="11" rx="2.500" fill="#17302f"/><path d="M9 8h6l-4 11H6Z" fill="#fff" opacity=".18"/><path d="M11 4.500h10" stroke="#14211f" stroke-width="2" stroke-linecap="round"/><circle cx="8" cy="25" r="2.300" fill="#fff" stroke="#14211f"/><circle cx="24" cy="25" r="2.300" fill="#fff" stroke="#14211f"/><path d="M7 31v3M25 31v3" stroke="#14211f" stroke-width="4" stroke-linecap="round"/>', "mini"); e.setAttribute("aria-hidden", "true"); return e; };
+const weekLine = (i, here) => h("ol.metro", null, D.plan.slice(WEEKS[i][0] - 1, WEEKS[i][1]).map(p => { const x = ratio(p), o = isOpen(p.d); return h("li" + (x === 1 ? ".full" : x > 0 ? ".part" : "") + (p.r ? ".rev" : "") + (p.d === here ? ".now" : "") + (o ? "" : ".shut"), null, p.d === here && miniTram(),
   h(o ? "a" : "div", { href: o ? "#ngay-" + p.d : null, "aria-current": p.d === here ? "true" : null }, h("b", null, "Trạm " + p.d), h("span", { lang: p.r ? null : "de" }, p.r || `${p.k}. ${KAP[p.k]}`), o ? x === 1 ? h("em", null, "Xong") : x > 0 && h("em", null, Math.round(x * 100) + "%") : h("em", { role: "img", "aria-label": "Chưa mở" }, svg("0 0 24 24", LOCK, "ic")))); }));
+// Dãy phố sau đường ray
+const SKY = [[0, 40, 46], [44, 30, 70], [78, 52, 38], [134, 26, 84], [164, 44, 54], [212, 60, 34], [276, 28, 66], [308, 48, 48], [360, 34, 78], [398, 56, 40], [458, 30, 60], [492, 46, 90], [542, 54, 44], [600, 28, 72], [632, 50, 50], [686, 32, 64], [722, 58, 36], [784, 30, 82], [818, 46, 52], [868, 32, 68], [904, 52, 42], [960, 40, 58]];
+const skyline = () => { const e = svg("0 0 3060 130", [0, 1020, 2040].map(o => `<g transform="translate(${o} 0)">` + SKY.map(([x, w, y], k) => `<path d="M${x} 130V${130 - y}${k % 3 === 1 ? `l${w / 2}-16 ${w / 2} 16` : `h${w}`}V130Z"/>`).join("") + '<path d="M250 130V22h4v108Z"/><circle cx="252" cy="42" r="8"/><path d="M660 130V60l10-34 10 34v70Z"/></g>').join(""), "sky"); e.setAttribute("preserveAspectRatio", "xMidYMax slice"); return e; };
 function viewPlan() {
-  const cur = curDay(), done = D.plan.filter(p => ratio(p) === 1).length;
-  page(null, "Lộ trình 30 trạm", h("p.muted", null, `Đã xong ${done}/30 trạm. Học lần lượt: xong trạm này mới mở trạm sau.`), bar(done / 30),
+  const cur = curDay(), done = D.plan.filter(p => ratio(p) === 1).length, pr = done === 30 ? 1 : (cur - 1 + ratio(D.plan[cur - 1])) / 30;
+  const again = main.querySelector(".plan"), tr = train(); if (!again) tr.classList.add("off");
+  const line = h("div.rail", { "aria-hidden": true }, skyline(), h("div.run", { style: `--x:${again ? again.dataset.x : pr}` }, tr, h("div.goal", null, h("b", null, "B1")),
+    h("div.pts", null, D.plan.map(p => h("i" + (ratio(p) === 1 ? ".in1" : p.d === cur ? ".at" : "") + (p.d % 7 === 0 && p.d < 28 ? ".big" : ""), { style: `--p:${(p.d - 1) / 30}` }, p.d % 7 === 0 && p.d < 28 ? String(p.d) : null)))));
+  main.replaceChildren(
+    h("section.hero.plan", { "data-x": pr }, h("div.in", null,
+      h("p.tag", null, done ? `Đã xong ${done}/30 trạm` : "Tuyến học của bạn"), h("h1", { tabindex: -1 }, "Lộ trình 30 trạm"),
+      h("p.lead", null, done === 30 ? "Tàu đã tới đích. Chúc bạn thi tốt!" : `Tàu đang ở trạm ${cur}. Xong trạm này mới mở trạm sau.`),
+      done < 30 && h("a.btn.go", { href: "#ngay-" + cur }, `Học tiếp trạm ${cur}`)), line),
     h("div.weeks", null, WEEKS.map((_, i) => h("section", null, h("h2", null, `Chặng ${i + 1}`), weekLine(i, cur)))));
+  requestAnimationFrame(() => requestAnimationFrame(() => { tr.classList.remove("off"); line.querySelector(".run").style.setProperty("--x", pr); }));
 }
 
 /* ---------- Thẻ ghi nhớ ---------- */

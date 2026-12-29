@@ -271,6 +271,18 @@ main>.fline+.row,main>.fkb{margin-top:16px}main>.fkb:empty{display:none}main>.fk
 .hqok label:has(:checked){background:#1f7a45;color:#fff}.hqbad label:has(:checked){background:#b3263b;color:#fff}.hqex{margin:10px 0 0}.hqok .hqex b{color:var(--good)}.hqbad .hqex b{color:var(--bad)}.hqsum{font-size:1.1rem}
 .gt b:lang(de){hyphens:auto}
 .sgp{display:block;width:100%;height:170px;border:0;border-radius:14px;margin:0 0 14px;background:var(--sunk);color-scheme:light}
+
+/* lộ trình: tàu trên tuyến 30 trạm */
+.plan .in{padding-bottom:18px}.plan h1{font-size:clamp(2rem,6vw,3rem);line-height:1.1;margin:4px 0 8px}
+.plan .rail{height:clamp(104px,14vw,140px);border-bottom-width:30px}.plan .run{--w:clamp(170px,27vw,330px);width:min(1160px,100% - 32px);inset:0 0 1px;margin:0 auto}
+.plan .train{transition-duration:1.9s;z-index:1}.plan .train.off{left:calc(-50vw - var(--w))}
+.sky{position:absolute;inset:0;width:100%;height:100%;fill:#fff;opacity:.07}
+.pts{position:absolute;inset:auto 0 -31px;height:30px}.pts i{position:absolute;left:calc(var(--w) + var(--p)*(100% - var(--w)));top:50%;width:7px;height:7px;margin:-3.500px;border-radius:50%;background:#7d8a87;font-style:normal}
+.pts .big{width:22px;height:22px;margin:-11px;display:grid;place-items:center;font:600 .8rem/1 var(--head);background:#14211f;color:#fff}.pts .in1{background:var(--sun);color:#14211f;box-shadow:0 0 0 1.500px #14211f}.pts .at{width:13px;height:13px;margin:-6.500px;background:var(--sun);box-shadow:0 0 0 2.500px #14211f}.pts .at.big{width:24px;height:24px;margin:-12px;color:#14211f}
+.goal{position:absolute;right:0;bottom:5px;height:78px;width:4px;border-radius:2px;background:#cfdcda}.goal b{position:absolute;right:0;top:0;padding:6px 12px;border-radius:7px;background:var(--sun);color:#14211f;font:600 1.3rem/1 var(--head);box-shadow:0 0 0 2px #14211f}
+.pts .at{z-index:1}@media(max-width:619px){.pts i:not(.big){display:none}.plan .goal{height:70px}}
+.mini{position:absolute;left:1px;top:50%;width:28px;height:32px;margin-top:-17px;z-index:1;animation:nhun 2.2s ease-in-out infinite}.metro .now::after{display:none}
+@keyframes nhun{50%{transform:translateY(-2px)}}@media(prefers-reduced-motion:reduce){.mini{animation:none}}
 /* hỏi tên */
 .gate nav{display:none}.gate main{padding-bottom:0}.gate .hero{min-height:calc(100vh - 60px)}.gate .hero .in{padding-top:8vh;display:grid;grid-template-columns:minmax(0,1fr)}
 .ask{display:grid;gap:10px;width:min(420px,100%)}.ask label{color:#fff;font-weight:600}.ask input{border-color:#0000;font-size:1.1rem;min-height:54px}
