@@ -49,8 +49,8 @@ try { const o = JSON.parse(localStorage.getItem(KEY) || "null"); if (o) for (con
 const shardOf = id => id[0] === "w" ? "tu-" + id.slice(1).split("-")[0] : id[0] === "p" ? "cum" : id[0] === "s" ? "cautruc" : "dongtu";
 const dirty = new Set(); let col = null, ready = false, busy = false, syncT, syncState = "wait";
 const later = ms => { clearTimeout(syncT); syncT = setTimeout(() => { syncT = 0; push(); }, ms); };
-function changed(shard) { saveLocal(); dirty.add(shard); if (!syncT) later(window.B1_SYNC ? 10000 : 2000); }   // không hẹn lại từ đầu, để học liên tục vẫn được lưu
-window.addEventListener("storage", e => { if (e.key === KEY && e.newValue) try { take(JSON.parse(e.newValue)); } catch {} });   // hai tab cùng mở
+function changed(shard) { saveLocal(); dirty.add(shard); if (!syncT) later(window.B1_SYNC ? 5000 : 2000); }   // không hẹn lại từ đầu, để học liên tục vẫn được lưu
+window.addEventListener("storage", e => { if (e.key === KEY && e.newValue) try { if (take(JSON.parse(e.newValue))) catchUp(); } catch {} });   // hai tab cùng mở
 const bodyOf = sh => sh === "chinh" ? { t: { ...S.t }, f: { ...S.f }, q: { ...S.q }, s: { ...S.s } }
   : { c: Object.fromEntries(Object.entries(S.c).filter(([k]) => shardOf(k) === sh)) };
 // Chỉ nhận dữ liệu đúng dạng (từ mã sao chép, file hoặc Google Sheet)
@@ -60,15 +60,15 @@ function take(o) { let ch = false; for (const p in S) ch = merge(p, Object.fromE
 const SHEET = window.B1_SYNC, wait30 = () => AbortSignal.timeout ? { signal: AbortSignal.timeout(30000) } : {}; let pulled = 0;
 async function pull() {
   const r = await fetch(`${SHEET}?ten=${encodeURIComponent(window.B1_USER)}&_=${Date.now()}`, wait30()), j = await r.json(); if (!j.ok) throw new Error(j.loi);
-  pulled = Date.now(); if (take(j.du)) { saveLocal(); if (/^(homnay|lotrinh|ngay-\d+|)$/.test(location.hash.slice(1))) route(true); }
+  pulled = Date.now(); if (take(j.du)) { saveLocal(); if (/^(homnay|lotrinh|ngay-\d+|)$/.test(location.hash.slice(1))) route(true); else catchUp(); }
   return JSON.stringify(Object.keys(S).map(p => Object.entries(j.du?.[p] || {}).sort())) !== JSON.stringify(Object.keys(S).map(p => Object.entries(S[p]).sort()));
 }
 async function pushSheet() {
   if (busy || !D.plan) return; busy = true; clearTimeout(syncT); syncT = 0;
   try {
     dirty.clear();
-    if (await pull()) { const r = await fetch(SHEET, { ...wait30(), method: "POST", body: JSON.stringify({ ten: window.B1_USER, goi: window.B1_NAME, ngay: D.plan.filter(p => ratio(p) === 1).length, nho: Object.values(S.c).filter(c => c[0] > 0).length, du: S }) }), j = await r.json(); if (!j.ok) throw new Error(j.loi); }
-    ready = true; setSync("ok"); busy = false; if (dirty.size) later(10000);
+    if (await pull()) { const r = await fetch(SHEET, { ...wait30(), method: "POST", body: body() }), j = await r.json(); if (!j.ok) throw new Error(j.loi); }
+    ready = true; setSync("ok"); busy = false; if (dirty.size) later(5000);
   } catch { dirty.add("chinh"); setSync("err"); busy = false; later(30000); }
 }
 // Lưu ngay trước khi đổi người học
@@ -107,11 +107,23 @@ async function connect() {
         for (const p of ["t", "f", "q", "s"]) if (Object.keys(S[p]).some(k => !m[p] || !(k in m[p]) || newer[p](m[p][k], S[p][k]))) dirty.add("chinh");
         push();
       }
-      if (ch) { saveLocal(); if (/^(homnay|lotrinh|ngay-\d+|)$/.test(location.hash.slice(1)) ) route(true); }
+      if (ch) { saveLocal(); if (/^(homnay|lotrinh|ngay-\d+|)$/.test(location.hash.slice(1)) ) route(true); else catchUp(); }
     }, () => setSync("err"));
   } catch { setSync("local"); }
 }
-document.addEventListener("visibilitychange", () => { if (SHEET ? document.hidden ? dirty.size : Date.now() - pulled > 60000 : document.hidden) push(); });
+// Bài đang mở mà máy khác (hoặc tab khác) vừa làm xa hơn: mở lại theo bản mới nhất
+let ex = null, cham = false, khoa = false; ["pointerdown", "keydown"].forEach(t => addEventListener(t, () => { cham = true; }, true));   // cham: người học đã chạm vào trang; khoa: đang ở trang "chưa mở"
+const catchUp = () => { if (!cham || khoa || ex && (S.f["do:" + ex.key]?.[0] || 0) > ex.ts) route(); };
+const opened = key => { ex = { key, ts: S.f["do:" + key]?.[0] || 0 }; };
+let flush = null;                                // ghi nốt chữ đang gõ dở
+const body = () => JSON.stringify({ ten: window.B1_USER, goi: window.B1_NAME, ngay: D.plan.filter(p => ratio(p) === 1).length, nho: Object.values(S.c).filter(c => c[0] > 0).length, du: S });
+// Rời trang: gửi thẳng, không chờ hỏi Sheet trước, vì điện thoại có thể tắt trang ngay
+function leave() {
+  flush?.(); if (!SHEET || !D.plan) return push(); if (!dirty.size) return;
+  if (Date.now() - pulled < 60000) { const b = body(); fetch(SHEET, { method: "POST", body: b, keepalive: new Blob([b]).size < 60000 }).catch(() => {}); } else push();
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) leave(); else if (SHEET && (dirty.size || Date.now() - pulled > 15000)) push(); });
+addEventListener("pagehide", () => { flush?.(); });
 
 function started() { return S.s.start?.[1]; }
 function touch() { if (!started()) { S.s.start = [now(), today()]; changed("chinh"); } }
@@ -198,7 +210,7 @@ function page(back, title, ...kids) {
 const bar = p => h("div.bar", { "aria-hidden": true }, h("i", { style: `width:${Math.round(p * 100)}%` }));
 
 const NAMES = { r: "Ôn thẻ đến hạn", i: "Nói Teil 1: giới thiệu bản thân", w: "Từ vựng", p: "Cụm từ", s: "Cấu trúc", v: "Động từ bất quy tắc", g: "Bài trong sách", l: "Luyện nghe", x: "Viết lại câu", m: "Thi thử", a: "", b: "", e: "Viết email", q: "Kiểm tra cuối trạm" };
-const dangDo = (p, k) => { const co = x => !!getDo(x); return k === "w" || k === "p" || k === "v" ? !!p.g?.[k]?.some(g => co("n:" + g[2][0])) : k === "s" ? !!p.s?.some(i => co("c:" + i)) : k === "r" ? co("r" + p.d) : k === "q" ? (x => !!x?.L && x.i < x.L.length)(getDo("q" + p.d)) : false; };   // việc này có bài làm dở không
+const dangDo = (p, k) => { const co = x => !!getDo(x)?.q; return k === "w" || k === "p" || k === "v" ? !!p.g?.[k]?.some(g => co("n:" + g[2][0])) : k === "s" ? !!p.s?.some(i => co("c:" + i)) : k === "r" ? co("r" + p.d) : k === "q" ? (x => !!x?.L && x.i < x.L.length)(getDo("q" + p.d)) : false; };   // việc này có bài làm dở không
 function tasksOf(p) {
   const T = [], study = p.k > 0, add = (k, name, sub, min, extra) => T.push({ k, name: name || NAMES[k], sub, min, extra });
   const top = id => D.top.get(id), tn = id => `Teil ${top(id).t}: ${top(id).de}`;
@@ -241,7 +253,7 @@ function taskLocked(p, t) {
   const n = nextTask(p);
   page(["#ngay-" + p.d, "Trạm " + p.d], t.name, h("section.card.locked", null, h("span.lvi", null, svg("0 0 24 24", LOCK, "ic")), h("div", null, h("h3", null, "Mục này chưa mở"), h("p", null, `Làm xong “${n.name}” trước nhé.`))), h("div.row", null, h("a.btn.pri", { href: `#ngay-${p.d}-${n.k}` }, "Học: " + n.name), h("a.btn", { href: "#ngay-" + p.d }, "Việc ở trạm này")));
 }
-function viewLocked(d) {
+function viewLocked(d) { khoa = true;
   const c = curDay(), left = core(D.plan[c - 1]).filter(t => !isDone(c, t.k));
   page(["#lotrinh", "Lộ trình"], `Trạm ${d} chưa mở`, h("section.card.locked", null, h("span.lvi", null, svg("0 0 24 24", LOCK, "ic")), h("div", null, h("h3", null, d === c + 1 ? `Xong trạm ${c} là mở được trạm ${d}` : `Bạn đang ở trạm ${c}, học lần lượt tới trạm ${d} nhé`), h("p.muted", null, `Trạm ${c} còn ${left.length} việc:`), h("ul.lines", null, left.map(t => h("li", null, t.name))))),
     h("div.row", null, h("a.btn.pri", { href: "#ngay-" + c }, `Học tiếp trạm ${c}`), h("a.btn", { href: "#lotrinh" }, "Xem lộ trình")));
@@ -548,15 +560,15 @@ function askQ(q, done, early) {
   return root;
 }
 // Nối từ với nghĩa: trả về các mục bị nối sai
-function matchQ(ids, done) {
+function matchQ(ids, done, bad0, onpair) {
   const de = id => { const [k, x] = IDX.get(id); return k === "w" ? x[3] : k === "p" ? x[2] : x[1]; }, vi = id => { const [k, x] = IDX.get(id); return k === "w" ? x[6] : k === "p" ? x[3] : x[2]; };
-  const bad = new Set(); let sel = null, left = ids.length; const msg = h("div", { role: "status" });
+  const bad = new Set(bad0); let sel = null, left = ids.length; const msg = h("div", { role: "status" });
   const mk = (id, side) => h("button", { "data-id": id, "data-side": side, "aria-pressed": "false", lang: side ? null : "de", onclick: e => {
     const b = e.currentTarget;
     if (!sel || sel.dataset.side === b.dataset.side) { sel?.setAttribute("aria-pressed", "false"); sel = sel === b ? null : b; sel?.setAttribute("aria-pressed", "true"); return; }
     const a = sel, D1 = a.dataset.side === "0" ? a : b, V1 = D1 === a ? b : a; sel = null; a.setAttribute("aria-pressed", "false");
-    if (vi(D1.dataset.id) === V1.textContent) { [a, b].forEach(z => { z.disabled = true; z.classList.add("ok"); }); box.querySelector("button:not(:disabled)")?.focus({ preventScroll: true }); if (!--left) { const nx = h("button.pri", { onclick: () => done(bad) }, "Tiếp tục"); put(msg, h("p", null, bad.size ? `Xong. ${bad.size} mục nối sai sẽ được hỏi lại.` : "Đúng hết."), nx); nx.focus(); } }
-    else { bad.add(D1.dataset.id); [a, b].forEach(z => { z.classList.add("no"); setTimeout(() => z.classList.remove("no"), 700); }); }
+    if (vi(D1.dataset.id) === V1.textContent) { [a, b].forEach(z => { z.disabled = true; z.classList.add("ok"); }); ids = ids.filter(i => i !== D1.dataset.id); onpair?.(ids, bad); box.querySelector("button:not(:disabled)")?.focus({ preventScroll: true }); if (!--left) { const nx = h("button.pri", { onclick: () => done(bad) }, "Tiếp tục"); put(msg, h("p", null, bad.size ? `Xong. ${bad.size} mục nối sai sẽ được hỏi lại.` : "Đúng hết."), nx); nx.focus(); } }
+    else { bad.add(D1.dataset.id); onpair?.(ids, bad); [a, b].forEach(z => { z.classList.add("no"); setTimeout(() => z.classList.remove("no"), 700); }); }
   } }, side ? vi(id) : de(id));
   const box = h("div.stage", { tabindex: -1 }, h("p.muted", null, "Nối từ với nghĩa: chạm một ô bên trái, rồi một ô bên phải"), h("div.match", null, h("div", null, shuf(ids).map(i => mk(i, 0))), h("div", null, shuf(ids).map(i => mk(i, 1)))), msg);
   setTimeout(() => { if (box.isConnected && document.activeElement === document.body) box.focus({ preventScroll: true }); });
@@ -564,26 +576,30 @@ function matchQ(ids, done) {
 }
 // Bài đang làm dở: lưu sau từng câu, đi chung với tiến độ (ngăn f, khóa "do:...") nên mở máy khác vẫn làm tiếp được
 const remake = (k, id) => Object.assign(() => Q[k](id), { k });
-function keepDo(key, o) { const k = "do:" + key, v = o ? JSON.stringify(o) : ""; if ((S.f[k]?.[1] || "") === v) return; S.f[k] = [Math.max(now(), (S.f[k]?.[0] || 0) + 1), v]; changed("chinh"); }
+function keepDo(key, o) { const k = "do:" + key, v = o ? JSON.stringify(o) : ""; if ((S.f[k]?.[1] || "") === v) return; S.f[k] = [Math.max(now(), (S.f[k]?.[0] || 0) + 1), v]; if (ex?.key === key) ex.ts = S.f[k][0]; changed("chinh"); }
 function getDo(key) { const v = S.f["do:" + key]; if (!v?.[1] || v[0] < (S.s.xoa?.[0] || 0) || now() - v[0] > 14 * 864e5) return null; try { const o = JSON.parse(v[1]); return o && typeof o === "object" ? o : null; } catch { return null; } }
 const maker = (id, k) => { const e = IDX.get(id); if (!e) return null; if (e[0] === "s") return stages(id).find(f => f.k === k) || null; return Object.hasOwn(Q, k) && typeof Q[k] === "function" ? remake(k, id) : null; };
 // Hàng câu còn lại của một bài dở; g: dấu nhận dạng nhóm, đổi nội dung thì bỏ
 function halfOf(key, g = "") {
   const x = getDo(key); if (!x || (x.g || "") !== g || !Array.isArray(x.q) || !x.q.length || !Array.isArray(x.m)) return null;
-  const L = x.q.map(z => Array.isArray(z) && maker(z[0], z[1]) && { id: z[0], f: maker(z[0], z[1]) }); return L.every(Boolean) ? { L, m: x.m.filter(i => IDX.has(i)), n: +x.n || 0, t: +x.t || L.length } : null;
+  const L = x.q.map(z => !Array.isArray(z) ? null : z[0] === "noi" ? Array.isArray(z[1]) && z[1].length && z[1].every(i => IDX.has(i)) && { match: z[1], bad: z[2] || [] } : maker(z[0], z[1]) && { id: z[0], f: maker(z[0], z[1]) }); return L.every(Boolean) ? { L, m: x.m.filter(i => IDX.has(i)), n: +x.n || 0, t: +x.t || L.length } : null;
 }
 const groupKey = ids => "n:" + ids[0];
 try { const k0 = KEY + "-dang-do", a = JSON.parse(localStorage.getItem(k0) || "null"); localStorage.removeItem(k0); for (const i in a || {}) if (now() - a[i].ts < 3 * 864e5 && !S.f["do:n:" + i]) keepDo("n:" + i, { g: a[i].g, q: a[i].q, m: a[i].m, n: a[i].n }); } catch {}   // bản cũ nhớ riêng trên máy
 const headQ = (t, again) => h("div.headq", null, h("p.muted", null, t), again && h("button.lai", { type: "button", onclick: again }, "Làm lại từ đầu"));
 // Chạy một hàng bài tập. Sai thì hỏi lại sau 3 câu và thêm một dạng khác ở cuối. o.key: nơi nhớ bài dở; o.half: làm tiếp từ đó
 function run(box, L, o) {
-  let q = [...(o.half?.L || L)], miss = new Set(o.half?.m), extra = new Set(miss), n = o.half?.n || 0; const total = o.half?.t || o.total || 0;
-  const save = (q, miss, n) => { if (!o.key) return; const R = q.filter(e => e.f).map(e => [e.id, e.f.k]); keepDo(o.key, R.length && n ? { g: o.g || "", q: R, m: [...miss], n, t: total } : null); };
-  const step = () => {
+  if (o.key) opened(o.key);
+  let q = [...(o.half?.L || L)], miss = new Set(o.half?.m), extra = new Set(miss), n = o.half?.n || 0, part = !!o.half; const total = o.half?.t || o.total || 0;
+  const save = (q, miss, n) => { if (!o.key) return; const R = q.map(e => e.match ? ["noi", e.match, e.bad || []] : [e.id, e.f.k]); keepDo(o.key, R.length && (n || part) ? { g: o.g || "", q: R, m: [...miss], n, t: total } : null); };
+  let noi = null; const step = () => {
     save(q, miss, n); if (!q.length) { onKey = null; return o.done(miss, total); }
-    const e = q.shift(), tot = n + q.length + 1, head = [headQ(`${o.label ? o.label + " · " : ""}Còn ${q.length + 1} câu`, n > 0 && o.again), bar(n / tot)];
+    const e = q.shift(), tot = n + q.length + 1, head = [headQ(`${o.label ? o.label + " · " : ""}Còn ${q.length + 1} câu`, (n > 0 || part) && o.again), bar(n / tot)];
     const finish = id => { if (!q.some(z => z.id === id)) o.item(id, miss.has(id)); };
-    if (e.match) return put(box, ...head, matchQ(e.match, bad => { n++; bad.forEach(id => { miss.add(id); const [k] = IDX.get(id); const m = k === "w" ? "mean" : k === "p" ? "pmean" : "prat"; q.splice(Math.min(2, q.length), 0, { id, f: remake(m, id) }); }); step(); }));
+    if (e.match) return put(box, ...head, matchQ(e.match, () => { [q, miss] = noi; n++; step(); }, e.bad, (left, bad) => {
+      part = true; if (left.length) return save([{ match: left, bad: [...bad] }, ...q], miss, n);
+      const Q2 = [...q], M = new Set(miss); bad.forEach(id => { M.add(id); const [k] = IDX.get(id); Q2.splice(Math.min(2, Q2.length), 0, { id, f: remake(k === "w" ? "mean" : k === "p" ? "pmean" : "prat", id) }); }); noi = [Q2, M]; save(Q2, M, n + 1);
+    }));
     let bonus = null, kept = false;
     const after = ok => {
       if (ok) return [q, miss, extra]; const Q2 = [...q], M = new Set(miss).add(e.id), X = new Set(extra); Q2.splice(Math.min(3, Q2.length), 0, e);
@@ -615,7 +631,7 @@ function groups(G, o) {
     nx >= 0 && h("p", null, h("a.btn.pri", { href: `#${o.base}-${nx + 1}` }, (n ? "Học tiếp: " : "Bắt đầu: ") + G[nx][0])),
     h("ul.gro", null, G.map(([t, vi, ids], i) => { const k = ids.filter(got).length, st = full[i] ? "full" : k ? "part" : "new"; return h("li." + st + (i === nx ? ".next" : ""), null, h("a", { href: `#${o.base}-${i + 1}` },
       h("i.num", null, full[i] ? svg("0 0 24 24", '<path d="M5 12.500l4.500 4.500L19 7.500"/>', "ic") : String(i + 1)), h("span.gt", null, h("b", { lang: /^(Nhóm|Cụm|Đi)/.test(t) ? null : "de" }, t), vi && h("span.muted.small", null, vi), h("span.pre2", { lang: ids[0][0] === "v" ? null : "de" }, ids.slice(0, 5).map(z => z[0] === "v" ? W(z)[2] : brief(z)).join(", ") + (ids.length > 5 ? "…" : ""))),
-      h("em", null, halfOf(groupKey(ids), ids.join()) ? "Đang dở" : full[i] ? "Xong" : k ? `${k}/${ids.length}` : `${ids.length} mục`))); })),
+      h("em", null, halfOf(groupKey(ids), ids.join()) ? `Dở, còn ${halfOf(groupKey(ids), ids.join()).L.length} câu` : full[i] ? "Xong" : k ? `${k}/${ids.length}` : `${ids.length} mục`))); })),
     h("h2", null, "Luyện tổng hợp"), h("ul.tiles.two.calm", null,
       h("li", null, h(learnt > 5 ? "a" : "div", { href: learnt > 5 ? `#${o.base}-on` : null }, h("b", null, "Thử tài trí nhớ 🎲"), h("span.muted.small", null, learnt > 5 ? `${Math.min(20, learnt)} câu bất kỳ trong ${learnt} mục đã học` : "Mở khi bạn đã học trên 5 mục"))),
       h("li", null, h(dn ? "a" : "div", { href: dn ? `#${o.base}-kt` : null }, h("b", null, "Kiểm tra cả bài"), h("span.muted.small", null, dn ? `${Math.min(25, learnt)} câu khó, phần lớn phải tự viết` : "Mở khi xong ít nhất một nhóm")))));
@@ -642,16 +658,17 @@ function mixed(ids, o) {
 function practice(ids, o) {
   const box = h("div"); page(o.back, o.title, box);
   const intro = () => {
-    onKey = null; hush(); const again = ids.every(got), known = new Set(ids.filter(got));
-    const go = h("button.pri", { onclick: () => begin(again && known.size === ids.length ? new Set() : known) }), all1 = h("button", { onclick: () => { const on = known.size < ids.length; ids.forEach(id => { on ? known.add(id) : known.delete(id); $("#k-" + id).checked = on; }); label(); } });
+    onKey = null; hush(); const again = ids.every(got), tick = getDo(key), known = new Set(tick?.g === ids.join() && Array.isArray(tick.k) ? ids.filter(i => tick.k.includes(i)) : ids.filter(got)); opened(key);
+    const mark = () => keepDo(key, { g: ids.join(), k: [...known] });
+    const go = h("button.pri", { onclick: () => begin(again && known.size === ids.length ? new Set() : known) }), all1 = h("button", { onclick: () => { const on = known.size < ids.length; ids.forEach(id => { on ? known.add(id) : known.delete(id); $("#k-" + id).checked = on; }); label(); mark(); } });
     const label = () => { const f = known.size === ids.length; all1.textContent = f ? "Khoan, chưa chắc!" : "Biết tuốt rồi! 😎"; go.textContent = f ? again ? "Luyện lại cả nhóm" : "Đánh dấu xong nhóm" : known.size ? again ? `Luyện lại ${ids.length - known.size} mục` : `Luyện ${ids.length - known.size} mục còn lại` : again ? "Luyện lại cả nhóm" : "Luyện nhóm này"; };
     put(box, h("p.muted", null, `${o.pos}${o.sub ? " · " + o.sub : ""}. ${again ? "Bạn đã học xong nhóm này. Quên mục nào thì bấm bỏ chọn để luyện lại mục đó." : "Đọc to từng mục, đánh dấu mục đã thuộc để khỏi luyện."}`),
-      h("ul.tasks", null, ids.map(id => h("li.learn", null, h("span.v", null, sayIc(sayOf(id))), h("div", null, line(id)), h("label.know", null, h("input", { type: "checkbox", id: "k-" + id, "aria-label": "Đã thuộc: " + brief(id), checked: known.has(id), onchange: e => { e.target.checked ? known.add(id) : known.delete(id); label(); } }), h("span.k0", { "aria-hidden": "true" }, "Đã thuộc"), h("span.k1", { "aria-hidden": "true" }, "Dễ ợt 😎"))))),
+      h("ul.tasks", null, ids.map(id => h("li.learn", null, h("span.v", null, sayIc(sayOf(id))), h("div", null, line(id)), h("label.know", null, h("input", { type: "checkbox", id: "k-" + id, "aria-label": "Đã thuộc: " + brief(id), checked: known.has(id), onchange: e => { e.target.checked ? known.add(id) : known.delete(id); label(); mark(); } }), h("span.k0", { "aria-hidden": "true" }, "Đã thuộc"), h("span.k1", { "aria-hidden": "true" }, "Dễ ợt 😎"))))),
       h("div.row.sticky", null, all1, go));
     label(); scrollTo(0, 0);
   };
   const begin = known => {
-    known.forEach(id => { if (!got(id)) grade(id, 2); }); const T = ids.filter(id => !known.has(id)); if (!T.length) { keepDo(key, null); return recap(T, new Set()); }
+    known.forEach(id => { if (!got(id)) grade(id, 2); }); keepDo(key, null); const T = ids.filter(id => !known.has(id)); if (!T.length) { keepDo(key, null); return recap(T, new Set()); }
     const st = T.map(id => stages(id)), max = Math.max(...st.map(s => s.length)), L = T.length > 2 ? [{ match: T }] : [];
     for (let r = 0; r < max; r++) L.push(...shuf(T.map((id, i) => st[i][r] && { id, f: st[i][r] }).filter(Boolean)));
     play(L, T);
@@ -663,7 +680,7 @@ function practice(ids, o) {
       h("div.row", null, nx && h("a.btn.pri", { href: nx[0] }, "Nhóm tiếp theo: " + nx[1]), h("a.btn" + (nx ? "" : ".pri"), { href: o.back[0] }, "Danh sách nhóm"), T.length > 0 && h("button", { onclick: intro }, "Luyện lại")));
     box.querySelector(".pri").focus({ preventScroll: true }); scrollTo(0, 0);
   };
-  const half = halfOf(key, ids.join()); if (half) { toast("Làm tiếp từ câu đang dở."); play([], [...new Set(half.L.map(z => z.id))], half); } else intro();
+  const half = halfOf(key, ids.join()); if (half) { toast("Làm tiếp từ câu đang dở."); play([], [...new Set(half.L.flatMap(z => z.match || z.id))], half); } else intro();
 }
 // Ôn thẻ: mỗi mục một câu, sai thì hỏi lại
 function review(ids, o) {
@@ -682,7 +699,7 @@ function quiz(L, o) {
   const old = getDo(o.key), fine = old && Array.isArray(old.L) && old.L.length && old.i > 0 && old.i <= old.L.length && old.L.every(q => q && typeof q.ans === "string" && (Array.isArray(q.opts) || Array.isArray(q.order) || q.type));
   let i = 0, good = 0, miss = []; const box = h("div"); page(o.back, o.title, box);
   if (fine) { L = old.L; i = old.i; good = +old.good || 0; miss = (old.miss || []).map(k => L[k]).filter(Boolean); if (old.p && IDX.has(old.p)) { grade(old.p, 0); keepDo(o.key, { ...old, p: null }); } if (i < L.length) toast("Làm tiếp từ câu đang dở."); }
-  const save = (i, good, miss, p) => keepDo(o.key, { L, i, good, miss: miss.map(q => L.indexOf(q)), p });
+  opened(o.key); const save = (i, good, miss, p) => keepDo(o.key, { L, i, good, miss: miss.map(q => L.indexOf(q)), p });
   const anew = () => { keepDo(o.key, null); o.again(); };
   if (!L.length) return box.append(h("p", null, "Chưa có gì để hỏi. Học vài thẻ trước đã."));
   const next = () => {
@@ -725,8 +742,13 @@ function structures(ids, o) {
 }
 function rewrite(ix, o) {
   page(o.back, "Viết lại câu", h("p.muted", null, "Dùng từ trong ngoặc. Viết xong mới xem đáp án."),
-    ix.map((n, i) => { const [a, b] = D.extra.rewrite[n], out = h("div", { role: "status" }), inp = h("input", { type: "text", id: "rw" + n, lang: "de", autocomplete: "off", spellcheck: "false" });
-      return h("form.card", { onsubmit: e => { e.preventDefault(); touch(); const ok = uml(inp.value) === uml(b); put(out, h("p", { style: "margin-top:10px" }, h("span." + (ok ? "ok" : "no"), null, ok ? "Đúng: " : inp.value.trim() ? "So với đáp án: " : "Đáp án: "), h("span.de", { lang: "de" }, b)), h("span.v", null, say(b))); } }, h("label.fl", { for: "rw" + n, lang: "de", style: "color:var(--ink);font-size:1rem" }, `${i + 1}. ${a}`), inp, h("button", { style: "margin-top:10px" }, "Xem đáp án"), out); }),
+    ix.map((n, i) => {
+      const [a, b] = D.extra.rewrite[n], out = h("div", { role: "status" }), old = getDo("x:" + n); let seen = !!old?.s, tm;
+      const inp = h("input", { type: "text", id: "rw" + n, lang: "de", autocomplete: "off", spellcheck: "false", value: old?.v || "", oninput: () => { clearTimeout(tm); tm = setTimeout(keep, 600); } });
+      const keep = () => { clearTimeout(tm); if (inp.value || seen) keepDo("x:" + n, { v: inp.value, s: seen ? 1 : 0 }); }, f0 = flush, c0 = clean; flush = () => { f0?.(); keep(); }; clean = () => { c0?.(); keep(); };
+      const show = () => { const ok = uml(inp.value) === uml(b); put(out, h("p", { style: "margin-top:10px" }, h("span." + (ok ? "ok" : "no"), null, ok ? "Đúng: " : inp.value.trim() ? "So với đáp án: " : "Đáp án: "), h("span.de", { lang: "de" }, b)), h("span.v", null, say(b))); }; if (seen) show();
+      return h("form.card", { onsubmit: e => { e.preventDefault(); touch(); seen = true; keep(); show(); } }, h("label.fl", { for: "rw" + n, lang: "de", style: "color:var(--ink);font-size:1rem" }, `${i + 1}. ${a}`), inp, h("button", { style: "margin-top:10px" }, "Xem đáp án"), out);
+    }),
     h("button.pri", { onclick: () => { o.done?.(); location.hash = o.back[0]; } }, "Đã làm xong"));
 }
 
@@ -760,7 +782,7 @@ function draft(key, label, rows, ctx) {
   let tm, ctl; const n = h("span.muted.small"), out = h("div.pre", { role: "status", "aria-live": "polite" });
   const count = () => { const w = ta.value.trim() ? ta.value.trim().split(/\s+/).length : 0; n.textContent = `${w} từ`; };
   const keep = () => { clearTimeout(tm); if ((S.f[key]?.[1] || "") !== ta.value) { touch(); S.f[key] = [now(), ta.value]; changed("chinh"); } };
-  const old = clean; clean = () => { old?.(); keep(); ctl?.abort(); };
+  const old = clean, oldF = flush; clean = () => { old?.(); keep(); ctl?.abort(); }; flush = () => { oldF?.(); keep(); };
   const fix = h("button", { hidden: true, onclick: async () => {
     if (ta.value.trim().length < 20) return toast("Viết vài câu trước đã.");
     keep(); fix.disabled = true; ctl = new AbortController(); out.className = "pre card"; out.textContent = "Claude đang đọc bài…";
@@ -1000,7 +1022,8 @@ function viewFind() {
 function route(keep) {
   if (!D.plan) return;
   if (!keep) { clean?.(); hush(); } else if (clean) return;
-  clean = null; onKey = null;
+  if (!keep && ex && dirty.size && SHEET) later(300);   // vừa rời một bài: gửi lên ngay
+  clean = null; onKey = null; flush = null; ex = null; khoa = false;
   const H = location.hash.slice(1), [a, b, c, e] = H.split("-"), d = +b;
   const tab = ["lotrinh", "ngay", "ve"].includes(a) ? "lotrinh" : ["onlai", "on", "nghe"].includes(a) ? "onlai" : ["tracuu", "de", "email", "cau", "them", "bai"].includes(a) ? "tracuu" : "homnay";
   const y = scrollY, cur = curDay();
