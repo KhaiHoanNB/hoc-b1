@@ -270,6 +270,7 @@ main>.fline+.row,main>.fkb{margin-top:16px}main>.fkb:empty{display:none}main>.fk
 .hq input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}.hq label:has(:checked){background:var(--act);color:var(--card);border-color:#0000}.hq label:has(:focus-visible){outline:3px solid var(--act);outline-offset:2px}.hq label:has(:disabled){cursor:default}
 .hqok label:has(:checked){background:#1f7a45;color:#fff}.hqbad label:has(:checked){background:#b3263b;color:#fff}.hqex{margin:10px 0 0}.hqok .hqex b{color:var(--good)}.hqbad .hqex b{color:var(--bad)}.hqsum{font-size:1.1rem}
 .gt b:lang(de){hyphens:auto}
+.sgp{display:block;width:100%;height:170px;border:0;border-radius:14px;margin:0 0 14px;background:var(--sunk);color-scheme:light}
 /* hỏi tên */
 .gate nav{display:none}.gate main{padding-bottom:0}.gate .hero{min-height:calc(100vh - 60px)}.gate .hero .in{padding-top:8vh;display:grid;grid-template-columns:minmax(0,1fr)}
 .ask{display:grid;gap:10px;width:min(420px,100%)}.ask label{color:#fff;font-weight:600}.ask input{border-color:#0000;font-size:1.1rem;min-height:54px}

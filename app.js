@@ -678,7 +678,7 @@ function teil1(back, done) {
 }
 const ext = (u, t) => h("a.btn", { href: u, target: "_blank", rel: "noopener" }, t);
 const HOW = {
-  S: ["Slow German", "Đọc trước năm câu, rồi mở tập này và nghe hai lần không nhìn lời thoại. Quay lại đây chọn Richtig hoặc Falsch rồi bấm Chấm bài."],
+  S: ["Slow German", "Đọc trước năm câu, rồi nghe tập này hai lần không nhìn lời thoại. Sau đó chọn Richtig hoặc Falsch rồi bấm Chấm bài."],
   1: ["Teil 1: nắm ý chính", "Năm đoạn ngắn, mỗi đoạn một câu đúng/sai. Đi thi chỉ được nghe một lần, nên đọc kỹ năm câu trước khi bấm nghe."],
   2: ["Teil 2: nghe chi tiết", "Một cuộc phỏng vấn dài, mười câu đúng/sai, nghe hai lần. Gạch chân số, tên, thời gian và từ phủ định trong câu hỏi."],
   3: ["Teil 3: tìm thông tin", "Năm thông báo ngắn, mỗi thông báo một câu đúng/sai, nghe hai lần. Chỉ chờ đúng thông tin câu hỏi cần."],
@@ -698,7 +698,7 @@ function sgCard(id, onres) {
       const good = pick.filter((p, i) => p === x[8][i][1]).length;
       [...box.children].forEach((el, i) => { const [, a, g] = x[8][i], t = pick[i] === a; el.classList.add(t ? "hqok" : "hqbad"); el.querySelectorAll("input").forEach(n => n.disabled = true); el.append(h("p.hqex", null, h("b", null, t ? "Đúng. " : `Chưa đúng, đáp án là ${a ? "Richtig" : "Falsch"}. `), g)); });
       saveHear(id, good === 5 ? 3 : good > 2 ? 2 : 1);
-      put(foot, h("p.hqsum", null, h("b", null, `${good}/5 câu đúng. `), good === 5 ? "Giỏi quá!" : good > 2 ? "Mở lời thoại dưới trình phát, tìm chỗ có đáp án của câu sai." : "Nghe lại một lượt vừa nghe vừa nhìn lời thoại, rồi làm lại nhé."), h("button", { onclick: show }, "Làm lại"));
+      put(foot, h("p.hqsum", null, h("b", null, `${good}/5 câu đúng. `), good === 5 ? "Giỏi quá!" : good > 2 ? "Mở lời thoại, tìm chỗ có đáp án của câu sai." : "Nghe lại một lượt vừa nghe vừa nhìn lời thoại, rồi làm lại nhé."), h("button", { onclick: show }, "Làm lại"));
       onres?.();
     } }, "Chấm bài");
     put(box, x[8].map(([q], i) => h("fieldset.hq", null, h("legend", { lang: "de" }, `${i + 1}. ${q}`), h("div", null, [["Richtig", 1], ["Falsch", 0]].map(([t, v]) => h("label", null, h("input", { type: "radio", name: `${id}-${i}`, value: v, onchange: () => { pick[i] = v; } }), h("span", { lang: "de" }, t)))))));
@@ -706,7 +706,9 @@ function sgCard(id, onres) {
   };
   show();
   return h("section.card.hcard", null, h("h3", { lang: "de" }, x[3]), h("p.muted", null, `${x[2]} · ${hearMeta(x)}`), h("p", null, HOW.S[1]),
-    h("p", null, h("a.btn.pri", { href: x[4], target: "_blank", rel: "noopener" }, "Mở tập này ↗")), box, foot);
+    // Trình phát chính thức của Slow German; trang trên Claude chặn khung ngoài nên chỉ có nút mở
+    window.B1_LOP && h("iframe.sgp", { src: x[9], title: "Trình phát: " + x[3], loading: "lazy", allow: "autoplay; encrypted-media" }),
+    h("p", null, h("a.btn" + (window.B1_LOP ? "" : ".pri"), { href: x[4], target: "_blank", rel: "noopener" }, window.B1_LOP ? "Lời thoại trên Slow German ↗" : "Mở tập này ↗")), box, foot);
 }
 function hearCard(id, onres) {
   const x = D.hear.get(id); if (x[8]) return sgCard(id, onres);
@@ -716,7 +718,7 @@ function hearCard(id, onres) {
 }
 const afterHear = () => h("section.card", null, h("h3", null, "Sau khi chấm"), h("ol", { style: "margin:0;padding-left:1.3em" }, ["Với câu sai, mở lời thoại và tìm đúng câu chứa đáp án.", "Nghe lại đoạn đó, vừa nghe vừa nhìn chữ.", "Nghe lần nữa không nhìn chữ rồi nói theo hai đến ba câu."].map(x => h("li", null, x))));
 function listen(p, back, done) {
-  page(back, "Luyện nghe", h("p", null, p.h.length > 1 ? "Làm lần lượt từng bài. " : "", p.h.some(i => D.hear.get(i)[8]) ? "Podcast Slow German của Annik Rubens: nói chậm, miễn phí. Nút bên dưới mở tập đó trong thẻ mới, có trình phát và lời thoại." : "Nút bên dưới mở thẳng bài nghe trong thẻ mới, miễn phí. Làm xong thì quay lại đây chọn kết quả."),
+  page(back, "Luyện nghe", h("p", null, p.h.length > 1 ? "Làm lần lượt từng bài. " : "", p.h.some(i => D.hear.get(i)[8]) ? "Podcast Slow German của Annik Rubens: nói chậm, miễn phí. " + (window.B1_LOP ? "Bấm nghe ngay bên dưới, lời thoại mở ở trang của Slow German." : "Nút bên dưới mở tập đó trong thẻ mới, có trình phát và lời thoại.") : "Nút bên dưới mở thẳng bài nghe trong thẻ mới, miễn phí. Làm xong thì quay lại đây chọn kết quả."),
     p.h.map(i => hearCard(i, () => { if (p.h.every(hres)) done(); })), afterHear(),
     h("div.row", null, h("button.pri", { onclick: () => { if (!p.h.every(hres)) return toast(p.h.length > 1 ? "Làm và chấm từng bài nghe trước đã." : "Làm và chấm bài nghe trước đã."); done(); location.hash = back[0]; } }, "Đã nghe xong"), h("a.btn", { href: "#nghe" }, "Chọn bài khác")));
 }
