@@ -974,6 +974,7 @@ async function start() {
   } catch {
     return page(null, "Chưa tải được bài học", h("p", null, "Kiểm tra mạng rồi thử lại."), h("button.pri", { onclick: start }, "Thử lại"));
   }
+  try { if (window.B1_DU && take(window.B1_DU)) saveLocal(); } catch {}   // quầy vé đã tải sẵn tiến độ
   route(); initVoice(); connect();
 }
 start();
