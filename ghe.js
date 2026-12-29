@@ -27,8 +27,8 @@ window.B1_GHE = ({ list, LOP, V, el, xem, goi, start, gaP, canh }) => {
   const pet = ([shirt, fn]) => `<svg viewBox="0 0 64 72" class="pet" aria-hidden="true" focusable="false"><path d="M10 72Q10 54 32 54T54 72Z" fill="${shirt}"/><path d="M25 55q7 6 14 0" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.400"/><g class="hd">${fn()}</g></svg>`;
 
   /* ---- Đoàn tàu hai tầng nhìn từ bên hông. n: số cửa sổ mỗi toa, đầu tàu trước ---- */
-  // Trên tàu chỉ ghi tên gọi; trùng tên thì ghi đủ họ tên. Hai người trong CAP ngồi cạnh nhau, ngay sau lái tàu, tầng dưới.
-  const key = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, ""), CAP = ["hoan", "buithiminhnguyet"];
+  // Trên tàu chỉ ghi tên gọi; trùng tên thì ghi đủ họ tên. Những người trong CAP ngồi liền nhau ở tầng dưới toa 1, người cuối sát buồng lái.
+  const key = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, ""), CAP = ["hoan", "buithiminhnguyet", "hongnhung"];
   const PET = ["hoan", "buithiminhnguyet", "camly", "ducthang", "hong", "hongnhung", "minhvu", "nguyenhoangminh", "phuonggthao", "thanhtinh", "nguyenngocaivy", "", "phamthuong"];
   const lai = list.find(n => /^cô /i.test(n)), ppl = list.filter(n => n !== lai), all = [], last = n => n.trim().split(/\s+/).pop();
   const ten = n => n === lai ? n : ppl.filter(x => last(x) === last(n)).length > 1 ? n : last(n), thu = n => { const i = PET.indexOf(key(n)); return Z[i >= 0 ? i : 11]; };
