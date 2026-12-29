@@ -413,7 +413,7 @@ function askQ(q, done) {
     const f = h("div.row", { style: "margin-top:10px" }, h("button.pri", null, "Kiểm tra"), h("button", { type: "button", onclick: () => { inp.disabled = true; f.remove(); judge(false); } }, "Không nhớ"));
     body.append(f);
   } else if (q.order) {
-    const line = h("div.line", { "aria-label": "Câu của bạn", lang: "de" }), bank = h("div.bank", { "aria-label": "Các từ", lang: "de" }), ok = h("button.pri", { disabled: true, onclick: () => { row.remove(); judge(good([...line.children].map(b => b.textContent).join(" "))); } }, "Kiểm tra");
+    const line = h("div.line", { role: "group", "aria-label": "Câu của bạn", lang: "de" }), bank = h("div.bank", { role: "group", "aria-label": "Các từ", lang: "de" }), ok = h("button.pri", { disabled: true, onclick: () => { row.remove(); judge(good([...line.children].map(b => b.textContent).join(" "))); } }, "Kiểm tra");
     const row = h("div.row", null, ok);
     let mix = shuf(q.order); if (mix.join() === q.order.join()) mix = mix.reverse();
     mix.forEach(w => { const b = h("button", { type: "button", onclick: () => { (b.parentNode === bank ? line : bank).append(b); ok.disabled = bank.children.length > 0; b.focus(); } }, w); bank.append(b); });
@@ -423,7 +423,7 @@ function askQ(q, done) {
     onKey = e => root.querySelectorAll(".opts button")[+e.key - 1]?.click();
   }
   root.append(...[h("p.muted", null, q.ask), q.hear && h("p", null, say(q.hear, "Nghe lại")), q.big && h("p.qbig", { lang: "de" }, q.big), q.sub && h("p", null, q.sub), body, fb].filter(Boolean));
-  setTimeout(() => { if (q.hear && root.isConnected) speak(q.hear); });
+  root.tabIndex = -1; setTimeout(() => { if (!root.isConnected) return; if (document.activeElement === document.body) root.focus({ preventScroll: true }); if (q.hear) speak(q.hear); });
   return root;
 }
 // Nối từ với nghĩa: trả về các mục bị nối sai
@@ -434,10 +434,12 @@ function matchQ(ids, done) {
     const b = e.currentTarget;
     if (!sel || sel.dataset.side === b.dataset.side) { sel?.setAttribute("aria-pressed", "false"); sel = sel === b ? null : b; sel?.setAttribute("aria-pressed", "true"); return; }
     const a = sel, D1 = a.dataset.side === "0" ? a : b, V1 = D1 === a ? b : a; sel = null; a.setAttribute("aria-pressed", "false");
-    if (vi(D1.dataset.id) === V1.textContent) { [a, b].forEach(z => { z.disabled = true; z.classList.add("ok"); }); if (!--left) { const nx = h("button.pri", { onclick: () => done(bad) }, "Tiếp tục"); put(msg, h("p", null, bad.size ? `Xong. ${bad.size} mục nối sai sẽ được hỏi lại.` : "Đúng hết."), nx); nx.focus(); } }
+    if (vi(D1.dataset.id) === V1.textContent) { [a, b].forEach(z => { z.disabled = true; z.classList.add("ok"); }); box.querySelector("button:not(:disabled)")?.focus({ preventScroll: true }); if (!--left) { const nx = h("button.pri", { onclick: () => done(bad) }, "Tiếp tục"); put(msg, h("p", null, bad.size ? `Xong. ${bad.size} mục nối sai sẽ được hỏi lại.` : "Đúng hết."), nx); nx.focus(); } }
     else { bad.add(D1.dataset.id); [a, b].forEach(z => { z.classList.add("no"); setTimeout(() => z.classList.remove("no"), 700); }); }
   } }, side ? vi(id) : de(id));
-  return h("div", null, h("p.muted", null, "Nối từ với nghĩa: chạm một ô bên trái, rồi một ô bên phải"), h("div.match", null, h("div", null, shuf(ids).map(i => mk(i, 0))), h("div", null, shuf(ids).map(i => mk(i, 1)))), msg);
+  const box = h("div.stage", { tabindex: -1 }, h("p.muted", null, "Nối từ với nghĩa: chạm một ô bên trái, rồi một ô bên phải"), h("div.match", null, h("div", null, shuf(ids).map(i => mk(i, 0))), h("div", null, shuf(ids).map(i => mk(i, 1)))), msg);
+  setTimeout(() => { if (box.isConnected && document.activeElement === document.body) box.focus({ preventScroll: true }); });
+  return box;
 }
 // Nhóm đang làm dở: nhớ các câu còn lại trên máy này để lần sau làm tiếp
 const remake = (k, id) => Object.assign(() => Q[k](id), { k }), HALF = KEY + "-dang-do";
@@ -568,7 +570,7 @@ function quiz(L, o) {
 const formEx = t => t.split(/(\[[^\]]+\]|\{[^}]+\})/).filter(Boolean).map(w => w[0] === "[" ? h("mark.fk", null, w.slice(1, -1)) : w[0] === "{" ? h("mark.fv", null, w.slice(1, -1)) : w);
 const formTok = t => { t = t.trim(); return !t ? null : /^[,.?]$/.test(t) ? h("i.fp", null, t) : t[0] === "*" ? h("b.fk", null, t.slice(1)) : t[0] === "!" ? h("b.fv", null, t.slice(1)) : h("span", null, t); };
 const formula = (s, brief) => h("div.fm" + (brief ? ".brief" : ""), null, s.V.map(v => v[0] === "#"
-  ? h("div.fr", null, h("p.fl2", null, v[3]), h("div.ftw", null, h("table.ft", null, h("thead", null, h("tr", null, v[1].map(c => h("th", { scope: "col" }, c ? h("span" + (/^d(er|ie|as)$/.test(c) ? ".de." + c : ""), null, c) : "")))), h("tbody", null, v[2].map(R => h("tr", null, R.map((c, i) => i ? h("td", { lang: "de" }, c) : h("th", { scope: "row" }, c))))))))
+  ? h("div.fr", null, h("p.fl2", null, v[3]), h("div.ftw", { tabindex: 0, role: "group", "aria-label": "Bảng biến đổi" }, h("table.ft", null, h("thead", null, h("tr", null, v[1].map(c => h("th", { scope: "col" }, c ? h("span" + (/^d(er|ie|as)$/.test(c) ? ".de." + c : ""), null, c) : "")))), h("tbody", null, v[2].map(R => h("tr", null, R.map((c, i) => i ? h("td", { lang: "de" }, c) : h("th", { scope: "row" }, c))))))))
   : h("div.fr", null, v[0] && h("p.fl2", null, v[0]), v[1].split("//").map(l => h("div.fc", null, l.split("|").map(formTok))), !brief && h("p.fe", { lang: "de" }, formEx(v[2])))));
 const lessonCard = s => h("section.card", null, h("h3", null, s.n), h("p.muted", null, s.m), s.V.some(v => v[0] !== "#") && h("p.lg", null, h("b.fk", null, "từ khóa"), h("b.fv", null, "động từ")), formula(s), h("p", null, s.U),
   h("ul.lines", null, s.E.map(([a, b]) => h("li", null, h("p.de", { lang: "de" }, a), h("p.vi", null, b), h("span.v", null, say(a))))));
