@@ -762,6 +762,12 @@ const RES = [[3, "Đúng hết", "good"], [2, "Sai 1–2 câu", "mid"], [1, "C�
 const hearMeta = x => x[8] ? `${x[7]} · dài ${x[6]} phút` : `${x[7]} · ${x[5]} · khoảng ${x[6]} phút`, hearMin = x => x[8] ? x[6] * 2 + 5 : x[6];
 const hearLink = (id, i) => { const x = D.hear.get(id), v = hres(id); return h("li." + (v > 1 ? "full" : v ? "part" : "new"), null, h("a", { href: "#nghe-" + id }, h("i.num", null, v > 1 ? svg("0 0 24 24", '<path d="M5 12.500l4.500 4.500L19 7.500"/>', "ic") : String(i + 1)), h("span.gt", null, h("b", { lang: "de" }, x[3]), h("span.muted.small", null, hearMeta(x))), h("em", null, v ? RES.find(z => z[0] === v)[1] : "Chưa nghe"))); };
 function saveHear(id, v) { touch(); S.q["h" + id] = [now(), v, 0]; changed("chinh"); }
+// Trình phát của Podigee báo chiều cao cần có khi mở hoặc đóng lời thoại
+window.addEventListener("message", e => {
+  if (e.origin !== "https://player.podigee-cdn.net" || typeof e.data !== "string") return;
+  const f = [...document.querySelectorAll("iframe.sgp")].find(x => x.contentWindow === e.source); if (!f) return;
+  try { const m = JSON.parse(e.data); if (m.listenTo === "configurePlayer" && m.height > 0) f.style.height = Math.min(760, Math.max(170, Math.ceil(m.height))) + "px"; } catch {}
+});
 // Tập Slow German: năm câu Richtig/Falsch tự soạn, chấm ngay tại trang
 function sgCard(id, onres) {
   const x = D.hear.get(id), box = h("div.hqs"), foot = h("div", { role: "status" });
@@ -781,8 +787,9 @@ function sgCard(id, onres) {
   show();
   return h("section.card.hcard", null, h("h3", { lang: "de" }, x[3]), h("p.muted", null, `${x[2]} · ${hearMeta(x)}`), h("p", null, HOW.S[1]),
     // Trình phát chính thức của Slow German; trang trên Claude chặn khung ngoài nên chỉ có nút mở
-    window.B1_LOP && h("iframe.sgp", { src: x[9], title: "Trình phát: " + x[3], loading: "lazy", allow: "autoplay; encrypted-media" }),
-    h("p", null, h("a.btn" + (window.B1_LOP ? "" : ".pri"), { href: x[4], target: "_blank", rel: "noopener" }, window.B1_LOP ? "Lời thoại trên Slow German ↗" : "Mở tập này ↗")), box, foot);
+    window.B1_LOP && h("iframe.sgp", { src: x[9], title: "Trình phát: " + x[3], allow: "autoplay; encrypted-media; clipboard-write" }),
+    window.B1_LOP && x[10] && h("p.small.muted", null, "Nghe xong muốn xem lời thoại: bấm nút ", h("b", null, "•••"), " trong trình phát, rồi chọn ", h("b", { lang: "en" }, x[10] === "T" ? "Transcript" : "Episode info"), "."),
+    h("p", null, h("a.btn" + (window.B1_LOP ? "" : ".pri"), { href: x[4], target: "_blank", rel: "noopener" }, window.B1_LOP ? x[10] ? "Mở trên Slow German ↗" : "Lời thoại trên Slow German ↗" : "Mở tập này ↗")), box, foot);
 }
 function hearCard(id, onres) {
   const x = D.hear.get(id); if (x[8]) return sgCard(id, onres);
@@ -792,7 +799,7 @@ function hearCard(id, onres) {
 }
 const afterHear = () => h("section.card", null, h("h3", null, "Sau khi chấm"), h("ol", { style: "margin:0;padding-left:1.3em" }, ["Với câu sai, mở lời thoại và tìm đúng câu chứa đáp án.", "Nghe lại đoạn đó, vừa nghe vừa nhìn chữ.", "Nghe lần nữa không nhìn chữ rồi nói theo hai đến ba câu."].map(x => h("li", null, x))));
 function listen(p, back, done) {
-  page(back, "Luyện nghe", h("p", null, p.h.length > 1 ? "Làm lần lượt từng bài. " : "", p.h.some(i => D.hear.get(i)[8]) ? "Podcast Slow German của Annik Rubens: nói chậm, miễn phí. " + (window.B1_LOP ? "Bấm nghe ngay bên dưới, lời thoại mở ở trang của Slow German." : "Nút bên dưới mở tập đó trong thẻ mới, có trình phát và lời thoại.") : "Nút bên dưới mở thẳng bài nghe trong thẻ mới, miễn phí. Làm xong thì quay lại đây chọn kết quả."),
+  page(back, "Luyện nghe", h("p", null, p.h.length > 1 ? "Làm lần lượt từng bài. " : "", p.h.some(i => D.hear.get(i)[8]) ? "Podcast Slow German của Annik Rubens: nói chậm, miễn phí. " + (window.B1_LOP ? "Bấm nghe ngay bên dưới." : "Nút bên dưới mở tập đó trong thẻ mới, có trình phát và lời thoại.") : "Nút bên dưới mở thẳng bài nghe trong thẻ mới, miễn phí. Làm xong thì quay lại đây chọn kết quả."),
     p.h.map(i => hearCard(i, () => { if (p.h.every(hres)) done(); })), afterHear(),
     h("div.row", null, h("button.pri", { onclick: () => { if (!p.h.every(hres)) return toast(p.h.length > 1 ? "Làm và chấm từng bài nghe trước đã." : "Làm và chấm bài nghe trước đã."); done(); location.hash = back[0]; } }, "Đã nghe xong"), h("a.btn", { href: "#nghe" }, "Chọn bài khác")));
 }
