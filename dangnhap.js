@@ -22,7 +22,8 @@
     $(".brand").after(b); navigator.storage?.persist?.().catch(() => {});
     const s = el("script"); s.src = "app.js" + V; document.body.append(s);
   };
-  const saved = find(get(LAST)); if (saved) return start(saved);
+  const GHE = /[?&]ghe\b/.test(location.search);   // xem thử kiểu chọn ghế, xem ghe.js
+  const saved = find(get(LAST)); if (saved && !GHE) return start(saved);
   // ===== Quầy soát vé =====
   document.body.classList.add("gate");
   let ga = {}; const gaP = fetch("ga.json" + V).then(r => r.json()).then(o => { ga = o; }).catch(() => {});   // hình tàu, hình phố, tên Kapitel: git.py lấy từ app.js
@@ -41,6 +42,21 @@
     for (const s of S) for (const [k, v] of Object.entries(s.t || {})) if (Math.abs(v) >= cut && Math.abs(v) > Math.abs(t[k] || 0)) t[k] = v;
     return plan.find(p => core(p).some(k => !(t[p.d + "_" + k] > 0))) || { d: 30, xong: true };
   };
+  // Đọc tiến độ của một người (máy này trước, rồi Google Sheet), báo số trạm và tên trạm. Trả về hàm dừng.
+  const xem = (name, cb) => {
+    let on = true, plan, mine;
+    if (!document.querySelector("link[data-app]")) { const l = el("link"); l.rel = "preload"; l.as = "script"; l.href = "app.js" + V; l.dataset.app = 1; document.head.append(l); }
+    const put = (...S) => { if (!on) return; const p = station(plan, ...S), first = p.d === 1 && !S.some(s => Object.keys(s?.t || {}).length); cb(p.d, p.xong ? "Đã đi hết 30 trạm" : first ? "Chuyến đầu tiên của bạn" : `Đang học: ${p.r || ga.kap?.[p.k] || "trạm " + p.d}`); };
+    const fail = () => on && cb("B1", "Sẵn sàng lên tàu");
+    (async () => {
+      try { mine = JSON.parse(get("b1-30-ngay-" + plain(name))); } catch {}
+      try { plan = await (await fetch("plan.json" + V)).json(); await gaP; if (mine) put(mine); } catch { return fail(); }
+      if (!window.B1_SYNC) return put(mine);
+      try { const r = await (await fetch(window.B1_SYNC + "?ten=" + plain(name), { signal: AbortSignal.timeout?.(12000) })).json(); if (!r.ok) throw 0; if (on) window.B1_DU = r.du; put(mine, r.du); }
+      catch { if (!mine) fail(); }
+    })();
+    return () => { on = false; };
+  };
   const ask = () => {
     h1.textContent = "Bạn là ai?"; num.textContent = "?"; act.replaceChildren(); f.className = "tix gtix"; run.firstChild?.classList.add("off");
     const lab = el("label", "", "Hành khách"), inp = el("input"), who = el("div", "gwho"), msg = el("p", "gmsg", HINT);
@@ -54,23 +70,18 @@
     inp.oninput = see; f.onsubmit = e => { e.preventDefault(); const m = see(), n = find(inp.value) || (m.length === 1 && m[0]); if (n) show(n); else inp.focus(); };
     left.replaceChildren(top(), lab, inp, who, msg); inp.focus();
   };
-  const show = async name => {
+  const show = name => {
     f.onsubmit = e => e.preventDefault(); h1.textContent = `Chào ${name.trim().split(/\s+/).pop()}!`; f.className = "tix gtix duoc"; num.textContent = "…";
     const nm = el("b", "", name), at = el("p", "gat", "Đang xem bạn học tới trạm nào…"), go = el("button", "go", "Lên tàu"), no = el("button", "ghost", "Không phải tôi");
     nm.id = "gten"; at.setAttribute("role", "status"); go.type = no.type = "button"; left.replaceChildren(top(), el("span", "glab", "Hành khách"), nm, at); act.replaceChildren(go, no); go.focus();
     run.firstChild?.classList.remove("off");
-    if (!document.querySelector("link[data-app]")) { const l = el("link"); l.rel = "preload"; l.as = "script"; l.href = "app.js" + V; l.dataset.app = 1; document.head.append(l); }
-    let on = true; no.onclick = () => { on = false; window.B1_DU = null; ask(); };
+    const stop = xem(name, (n, t) => { num.textContent = n; at.textContent = t; });
+    no.onclick = () => { stop(); window.B1_DU = null; ask(); };
     go.onclick = () => {
-      on = false; go.disabled = no.disabled = true; f.classList.add("bam"); run.firstChild?.classList.add("di");
+      stop(); go.disabled = no.disabled = true; f.classList.add("bam"); run.firstChild?.classList.add("di");
       setTimeout(() => { main.replaceChildren(); start(name); }, matchMedia("(prefers-reduced-motion:reduce)").matches ? 0 : 1250);
     };
-    const put = (...S) => { if (!on) return; const p = station(plan, ...S), first = p.d === 1 && !S.some(s => Object.keys(s?.t || {}).length); num.textContent = p.d; at.textContent = p.xong ? "Đã đi hết 30 trạm" : first ? "Chuyến đầu tiên của bạn" : `Đang học: ${p.r || ga.kap?.[p.k] || "trạm " + p.d}`; };
-    let plan, mine; try { mine = JSON.parse(get("b1-30-ngay-" + plain(name))); } catch {}
-    try { plan = await (await fetch("plan.json" + V)).json(); await gaP; if (mine) put(mine); } catch { if (on) { num.textContent = "B1"; at.textContent = "Sẵn sàng lên tàu"; } return; }
-    if (!window.B1_SYNC) return put(mine);
-    try { const r = await (await fetch(window.B1_SYNC + "?ten=" + plain(name), { signal: AbortSignal.timeout?.(12000) })).json(); if (!r.ok) throw 0; if (on) window.B1_DU = r.du; put(mine, r.du); }
-    catch { if (on && !mine) { num.textContent = "B1"; at.textContent = "Sẵn sàng lên tàu"; } }
   };
+  if (GHE) { const s = el("script"); s.src = "ghe.js" + V; s.onload = () => window.B1_GHE({ list, LOP, V, el, xem, start }); s.onerror = ask; document.body.append(s); return; }
   ask();
 })();
