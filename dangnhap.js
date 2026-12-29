@@ -8,6 +8,16 @@
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   const LOP = window.B1_LOP = "K49";            // tên lớp, hiện trên thanh đầu trang, màn hình hỏi tên và thân tàu
   document.title = `${LOP} · ${document.title}`; { const l = el("span", "lop", LOP); l.setAttribute("aria-label", "Lớp " + LOP); $(".brand").append(" ", l); }
+  // Tab để mở lâu: khi quay lại, nếu trang đã có bản mới thì tự tải lại (bài đang dở đã được lưu)
+  let hoi = 0;
+  document.addEventListener("visibilitychange", async () => {
+    if (document.hidden || !V || Date.now() - hoi < 60000) return; hoi = Date.now();
+    try {
+      const v = ((await (await fetch(location.pathname, { cache: "no-cache" })).text()).match(/dangnhap\.js(\?v=\w+)/) || [])[1];
+      if (!v || v === V || sessionStorage.getItem("b1-ban") === v || document.hidden || document.querySelector("iframe") || /^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName)) return;
+      sessionStorage.setItem("b1-ban", v); await window.B1_FLUSH?.(); location.reload();
+    } catch {}
+  });
   let list;
   try { const r = await fetch("nguoi-dung.json", { cache: "no-cache" }); if (!r.ok) throw 0; list = await r.json(); }
   catch { main.textContent = "Chưa tải được danh sách người học. Kiểm tra mạng, hoặc xem lại file nguoi-dung.json có đúng dấu phẩy, dấu ngoặc kép không."; return; }
