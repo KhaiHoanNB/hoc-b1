@@ -265,6 +265,11 @@ main>.fline+.row,main>.fkb{margin-top:16px}main>.fkb:empty{display:none}main>.fk
 .hero .tag{margin:0 0 10px;font:600 1.05rem/1.2 var(--head);color:var(--sun);letter-spacing:.02em}
 @media(max-width:939px) and (max-height:480px){nav{padding-block:3px calc(3px + env(safe-area-inset-bottom))}nav a{flex-direction:row;gap:6px;min-height:40px;padding:2px}nav a[aria-current] .ic{width:36px}.sticky{position:static}main{padding-bottom:70px}#toast{bottom:60px}}
 .stage:focus{outline:none}
+.hq{border:0;border-top:1.5px solid var(--line);margin:0;padding:14px 0}.hq legend{float:left;width:100%;padding:0;font-weight:600;font-size:1.05rem;margin-bottom:10px}.hq>div{clear:both;display:flex;gap:8px}
+.hq label{position:relative;display:grid;place-items:center;margin:0;min-height:44px;min-width:104px;padding:0 18px;border:1.5px solid var(--line);border-radius:99px;background:var(--card);cursor:pointer;font-weight:600}.hq label:hover{border-color:var(--act)}
+.hq input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}.hq label:has(:checked){background:var(--act);color:var(--card);border-color:#0000}.hq label:has(:focus-visible){outline:3px solid var(--act);outline-offset:2px}.hq label:has(:disabled){cursor:default}
+.hqok label:has(:checked){background:#1f7a45;color:#fff}.hqbad label:has(:checked){background:#b3263b;color:#fff}.hqex{margin:10px 0 0}.hqok .hqex b{color:var(--good)}.hqbad .hqex b{color:var(--bad)}.hqsum{font-size:1.1rem}
+.gt b:lang(de){hyphens:auto}
 /* hỏi tên */
 .gate nav{display:none}.gate main{padding-bottom:0}.gate .hero{min-height:calc(100vh - 60px)}.gate .hero .in{padding-top:8vh;display:grid;grid-template-columns:minmax(0,1fr)}
 .ask{display:grid;gap:10px;width:min(420px,100%)}.ask label{color:#fff;font-weight:600}.ask input{border-color:#0000;font-size:1.1rem;min-height:54px}
