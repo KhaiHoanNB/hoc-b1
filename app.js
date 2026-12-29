@@ -37,8 +37,15 @@ function merge(part, obj) {
   for (const k in obj || {}) if (!(k in S[part]) || newer[part](S[part][k], obj[k])) { S[part][k] = obj[k]; ch = true; }
   return ch;
 }
+// Mốc bắt đầu lại (s.xoa): bỏ mọi thứ học trước mốc đó, ở máy nào cũng vậy. Bài viết nháp giữ lại.
+const AT = { c: v => v[4], t: Math.abs, q: v => v[0], s: v => v[0] };
+function wipe() {
+  const z = S.s.xoa?.[0]; let ch = false; if (!z) return ch;
+  for (const p in AT) for (const k in S[p]) if (AT[p](S[p][k]) < z && !(p === "s" && (k === "xoa" || k === "lvl"))) { delete S[p][k]; ch = true; }
+  return ch;
+}
 function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
-try { const o = JSON.parse(localStorage.getItem(KEY) || "null"); if (o) for (const p in S) merge(p, o[p]); } catch {}
+try { const o = JSON.parse(localStorage.getItem(KEY) || "null"); if (o) for (const p in S) merge(p, o[p]); wipe(); } catch {}
 const shardOf = id => id[0] === "w" ? "tu-" + id.slice(1).split("-")[0] : id[0] === "p" ? "cum" : id[0] === "s" ? "cautruc" : "dongtu";
 const dirty = new Set(); let col = null, ready = false, busy = false, syncT, syncState = "wait";
 const later = ms => { clearTimeout(syncT); syncT = setTimeout(() => { syncT = 0; push(); }, ms); };
@@ -48,7 +55,7 @@ const bodyOf = sh => sh === "chinh" ? { t: { ...S.t }, f: { ...S.f }, q: { ...S.
   : { c: Object.fromEntries(Object.entries(S.c).filter(([k]) => shardOf(k) === sh)) };
 // Chỉ nhận dữ liệu đúng dạng (từ mã sao chép, file hoặc Google Sheet)
 const GOOD = { c: v => Array.isArray(v) && v.length === 5 && v.every(Number.isFinite), t: Number.isFinite, f: v => Array.isArray(v) && Number.isFinite(v[0]) && typeof v[1] === "string", q: v => Array.isArray(v) && v.every(Number.isFinite), s: v => Array.isArray(v) && v.every(Number.isFinite) };
-function take(o) { let ch = false; for (const p in S) ch = merge(p, Object.fromEntries(Object.entries(o?.[p] || {}).filter(([k, v]) => !["__proto__", "constructor", "prototype"].includes(k) && GOOD[p](v)))) || ch; return ch; }
+function take(o) { let ch = false; for (const p in S) ch = merge(p, Object.fromEntries(Object.entries(o?.[p] || {}).filter(([k, v]) => !["__proto__", "constructor", "prototype"].includes(k) && GOOD[p](v)))) || ch; return wipe() || ch; }
 // Bản GitHub: lưu chung vào Google Sheet của người quản lý trang
 const SHEET = window.B1_SYNC, wait30 = () => AbortSignal.timeout ? { signal: AbortSignal.timeout(30000) } : {}; let pulled = 0;
 async function pull() {
@@ -90,6 +97,7 @@ async function connect() {
     col.onSnapshot(snap => {
       const seen = {}; let ch = false;
       for (const d of snap.docs) { const v = d.data(); seen[d.id] = v; for (const p in S) if (v[p]) ch = merge(p, v[p]) || ch; }
+      ch = wipe() || ch;
       if (snap.metadata?.fromCache) return;
       if (!ready) {                        // lần đầu: đẩy phần chỉ có trên máy này
         ready = true; clearTimeout(slow); setSync("ok");
@@ -510,7 +518,7 @@ function matchQ(ids, done) {
 // Nhóm đang làm dở: nhớ các câu còn lại trên máy này để lần sau làm tiếp
 const remake = (k, id) => Object.assign(() => Q[k](id), { k }), HALF = KEY + "-dang-do";
 const halfAll = () => { try { return JSON.parse(localStorage.getItem(HALF)) || {}; } catch { return {}; } };
-const halfOf = ids => { const x = halfAll()[ids[0]]; return x && x.g === ids.join() && now() - x.ts < 3 * 864e5 && x.q.length && x.q.every(([id, k]) => IDX.has(id) && Q[k]) ? x : null; };
+const halfOf = ids => { const x = halfAll()[ids[0]]; return x && x.g === ids.join() && now() - x.ts < 3 * 864e5 && x.ts > (S.s.xoa?.[0] || 0) && x.q.length && x.q.every(([id, k]) => IDX.has(id) && Q[k]) ? x : null; };
 function keepHalf(ids, q, miss, n) { const a = halfAll(), L = q.filter(e => e.f).map(e => [e.id, e.f.k]); if (L.length && n > 0) a[ids[0]] = { g: ids.join(), ts: now(), q: L, m: [...miss], n }; else delete a[ids[0]]; try { localStorage.setItem(HALF, JSON.stringify(a)); } catch {} }
 // Chạy một hàng bài tập. Sai thì hỏi lại sau 3 câu và thêm một dạng khác ở cuối.
 function run(box, L, o) {
