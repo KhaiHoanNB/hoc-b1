@@ -47,31 +47,65 @@ window.B1_GHE = ({ list, LOP, V, el, xem, goi, start, gaP, canh }) => {
     const b = el("button", "seat " + cls); b.type = "button"; b.innerHTML = `<span class="pane">${pet(who)}</span>`; b.append(el("b", "", ten(name))); b.setAttribute("aria-label", `${ten(name)}, ${where}`); b.setAttribute("aria-pressed", "false");
     b.style.setProperty("--i", all.length); b.onclick = () => choose(b, name, where, who); all.push(b); return b;
   };
-  let mode = "";
+  let mode = "", belt = null;
+  // Điện thoại: một đoàn tàu liền, vuốt ngang chạy vòng tròn. Ba bản nối đuôi nhau, bản giữa là bản thật.
+  function vong(track) {
+    const real = el("div", "strip"), run = el("div", "belt"), bar = el("div", "vuot"); real.append(...track.children);
+    const copy = () => { const c = hide(real.cloneNode(true)); c.querySelectorAll("button").forEach((b, i) => { b.tabIndex = -1; b.onclick = () => all[i].click(); (all[i].twin ||= []).push(b); }); return c; };
+    // thứ tự nút trong bản sao giống hệt "all" vì cùng một cây
+    const order = [...real.querySelectorAll("button")]; all.sort((a, b) => order.indexOf(a) - order.indexOf(b)); run.append(copy(), real, copy()); track.append(run);
+    let x = 0, L = 1, raf = 0, down = null, moved = false, rot = 0;
+    const put = nx => { rot += (nx - x) / 15; x = nx; const w = ((x % L) + L) % L; run.style.transform = `translate3d(${w - L}px,0,0)`; run.style.setProperty("--rot", rot + "rad"); };
+    const dung = () => { cancelAnimationFrame(raf); raf = 0; }, soft = calm ? 0 : 480;
+    const toi = nx => { dung(); const a = x, t0 = performance.now(); if (!soft) return put(nx); const f = t => { const k = Math.min(1, (t - t0) / soft); put(a + (nx - a) * (1 - (1 - k) ** 3)); raf = k < 1 ? requestAnimationFrame(f) : 0; }; raf = requestAnimationFrame(f); };
+    const gan = d => { d = ((d % L) + L) % L; return d > L / 2 ? d - L : d; };                    // đường ngắn nhất theo vòng
+    const size = () => { L = real.offsetWidth; };
+    const giua = b => { size(); const q = b.getBoundingClientRect(); toi(x + gan(track.clientWidth / 2 - (q.left + q.width / 2 - track.getBoundingClientRect().left))); };
+    track.addEventListener("pointerdown", e => { if (e.button || page.classList.contains("chay")) return; dung(); size(); down = { id: e.pointerId, x0: e.clientX, x, t: e.timeStamp, px: e.clientX, v: 0 }; moved = false; });
+    track.addEventListener("pointermove", e => {
+      if (!down || e.pointerId !== down.id) return; const d = e.clientX - down.x0; if (!moved && Math.abs(d) < 7) return;
+      if (!moved) { moved = true; try { track.setPointerCapture(e.pointerId); } catch {} page.classList.add("davuot"); }
+      const dt = Math.max(1, e.timeStamp - down.t); down.v = .7 * down.v + .3 * (e.clientX - down.px) / dt; down.t = e.timeStamp; down.px = e.clientX; put(down.x + d);
+    });
+    const up = e => {
+      if (!down || e.pointerId !== down.id) return; let v = e.timeStamp - down.t > 80 ? 0 : Math.max(-3, Math.min(3, down.v)); down = null; if (!moved || calm) return;
+      let t0 = performance.now(); const f = t => { const dt = Math.min(40, t - t0); t0 = t; put(x + v * dt); v *= .9965 ** (dt * 1.0); raf = Math.abs(v) > .02 ? requestAnimationFrame(f) : 0; }; raf = requestAnimationFrame(f);
+    };
+    track.addEventListener("pointerup", up); track.addEventListener("pointercancel", up);
+    track.addEventListener("click", e => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+    track.addEventListener("wheel", e => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); dung(); size(); put(x - e.deltaX); } }, { passive: false });
+    track.addEventListener("scroll", () => { track.scrollLeft = 0; });
+    track.addEventListener("focusin", e => { const b = e.target.closest("button"); if (b && b.matches(":focus-visible") && all.includes(b)) { const q = b.getBoundingClientRect(); if (q.left < 4 || q.right > track.clientWidth - 4) giua(b); } });
+    const nut = (cls, nhan, k) => { const b = el("button", "mt " + cls); b.type = "button"; b.setAttribute("aria-label", nhan); b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${k > 0 ? "M14.500 5L8 12l6.500 7" : "M9.500 5L16 12l-6.500 7"}" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/></svg>`; b.onclick = () => { size(); page.classList.add("davuot"); toi(x + k * Math.min(track.clientWidth * .75, 420)); }; return b; };
+    bar.append(nut("", "Xem toa bên trái", 1), el("span", "", "Vuốt tàu để tìm chỗ của bạn"), nut("", "Xem toa bên phải", -1)); way.append(bar);
+    size(); put(track.clientWidth - real.offsetWidth + parseFloat(getComputedStyle(real).paddingRight || 0) - 6); rot = 0;
+    return { giua, dung };
+  }
   function build() {
-    const w = innerWidth, m = w >= 1080 ? "dai" : w >= 660 ? "hai" : "nho"; if (m === mode || page.classList.contains("chay")) return; mode = m; clear(); all.length = 0; way.className = "way " + m; way.replaceChildren();
-    const size = m === "nho" ? [4, 8] : [6, 6], cho = xep(size[0]), cars = [size[0]]; while (cars.reduce((a, b) => a + b) < ppl.length) cars.push(size[1]);
+    const w = innerWidth, m = w >= 1080 ? "dai" : "nho"; if (m === mode || page.classList.contains("chay")) return; mode = m; belt?.dung(); belt = null; clear(); all.length = 0; way.className = "way " + m; way.replaceChildren();
+    const size = [6, 6], cho = xep(size[0]), cars = [size[0]]; while (cars.reduce((a, b) => a + b) < ppl.length) cars.push(size[1]);
     let k = 0;
     cars.forEach((n, t) => {
-      const track = m === "dai" && t ? way.firstChild : el("div", "track"), car = el("div", "car" + (t ? "" : " loco")), body = el("div", "body"), decks = el("div", "decks"); decks.style.setProperty("--n", n / 2); if (!track.parentNode) way.append(track);
+      const track = t ? way.firstChild : el("div", "track"), car = el("div", "car" + (t ? "" : " loco")), body = el("div", "body"), decks = el("div", "decks"); decks.style.setProperty("--n", n / 2); if (!track.parentNode) way.append(track);
       for (let i = 0; i < n; i++, k++) decks.append(cho[k] ? seat(cho[k], `toa ${t + 1}, tầng ${i < n / 2 ? "trên" : "dưới"}`, thu(cho[k])) : hide(Object.assign(el("div", "seat none"), { innerHTML: '<span class="pane"></span>' })));
       const door = draw("door", `<i></i><i></i>`); body.append(decks, door);
       if (!t) { const cab = el("div", "cab"); cab.append(draw("cabs", cabin), draw("beam", ""), draw("dest", ledB("B1"))); if (lai) cab.append(seat(lai, "lái tàu", DRIVER, "drv")); else cab.append(draw("seat drv", `<span class="pane">${pet(DRIVER)}</span>`)); body.append(cab); }
-      car.append(draw("roof", (m === "dai" ? t === cars.length - 1 : !t) ? panto : ""), body, draw("skirt", `<span>${LOP}</span>`), draw("bog b1", bogie), draw("bog b2", bogie)); track.append(car);
+      car.append(draw("roof", t === (m === "dai" ? cars.length - 1 : 0) ? panto : ""), body, draw("skirt", `<span>${LOP}</span>`), draw("bog b1", bogie), draw("bog b2", bogie)); track.append(car);
     });
+    if (m === "nho") belt = vong(way.firstChild);
     gaP.then(() => way.querySelectorAll(".track").forEach(t => { if (canh() && !t.querySelector(".sky")) t.insertAdjacentHTML("afterbegin", canh()); }));
   }
   addEventListener("resize", () => page.isConnected && build());
 
   let stop = null;
-  function clear(focus) { stop?.(); stop = null; window.B1_DU = null; const p = way.querySelector(".pick"); all.forEach(b => { b.classList.remove("pick"); b.setAttribute("aria-pressed", "false"); }); page.classList.remove("chon"); sheet.hidden = true; h1.textContent = "Tìm chỗ của bạn"; if (focus) p?.focus(); }
+  function clear(focus) { stop?.(); stop = null; window.B1_DU = null; const p = way.querySelector(".pick"); all.forEach(b => { b.classList.remove("pick"); b.setAttribute("aria-pressed", "false"); b.twin?.forEach(t => t.classList.remove("pick")); }); page.classList.remove("chon"); sheet.hidden = true; h1.textContent = "Tìm chỗ của bạn"; if (focus) p?.focus(); }
   function choose(b, name, no, who) {
     if (page.classList.contains("chay")) return; if (b.classList.contains("pick")) return clear(true);
-    clear(); b.classList.add("pick"); b.setAttribute("aria-pressed", "true"); page.classList.add("chon"); h1.textContent = `Chào ${goi(name)}!`;
+    clear(); b.classList.add("pick"); b.twin?.forEach(t => t.classList.add("pick")); b.setAttribute("aria-pressed", "true"); page.classList.add("chon"); h1.textContent = `Chào ${goi(name)}!`;
     const info = el("div", "si"), at = el("p", "", "Đang xem đã học tới trạm nào…"), num = el("div", "sn"), go = el("button", "go", "Khởi hành"), no2 = el("button", "", "Đổi chỗ"), av = el("div", "sa"), d = el("b", "", "…"); at.setAttribute("role", "status");
     av.innerHTML = pet(who); info.append(el("small", "", no[0].toUpperCase() + no.slice(1)), el("b", "", ten(name)), at); num.append(el("span", "", "Trạm"), d); go.type = no2.type = "button"; const act = el("div", "sb"); act.append(go, no2);
     sheet.replaceChildren(av, info, num, act); sheet.hidden = false; go.focus({ preventScroll: true });
-    if (!calm) b.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (belt) belt.giua(b); else if (!calm) b.scrollIntoView({ block: "center", behavior: "smooth" });
     stop = xem(name, (n, t) => { d.textContent = n; at.textContent = t; });
     no2.onclick = () => clear(true);
     go.onclick = () => { stop?.(); stop = null; go.disabled = no2.disabled = true; page.classList.add("chay"); setTimeout(() => { page.classList.add("vut"); }, calm ? 0 : 900); setTimeout(() => { main.replaceChildren(); start(name); }, calm ? 0 : 1750); };
