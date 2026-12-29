@@ -18,7 +18,7 @@ Mở http://localhost:8000. Mở thẳng `index.html` sẽ không chạy, vì tr
 
 ## Người học
 
-Mở trang, gõ đúng tên trong `nguoi-dung.json` là vào học (không phân biệt hoa thường, có dấu hay không dấu; gõ riêng tên cũng được nếu không trùng ai). Muốn đổi: mở file đó trên GitHub, bấm biểu tượng bút chì, sửa tên trong dấu ngoặc kép rồi Commit. Đổi tên sau khi đã học thì tiến độ của tên cũ không tự chuyển sang.
+Mở trang, bấm vào chỗ có tên mình trên đoàn tàu rồi bấm Khởi hành. Tên lấy từ `nguoi-dung.json`; người có chữ "Cô" ở đầu ngồi buồng lái. Muốn đổi: mở file đó trên GitHub, bấm biểu tượng bút chì, sửa tên trong dấu ngoặc kép rồi Commit. Đổi tên sau khi đã học thì tiến độ của tên cũ không tự chuyển sang.
 
 Tên chỉ để chia ngăn tiến độ, không phải mật khẩu: ai mở repo cũng đọc được danh sách. Nên dùng biệt danh.
 

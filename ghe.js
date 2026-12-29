@@ -2,7 +2,7 @@
 // Màn hình vào học: chọn chỗ trên đoàn tàu
 window.B1_GHE = ({ list, LOP, V, el, xem, goi, start, gaP, canh }) => {
   const main = document.querySelector("#main"), calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
-  { const l = el("link"); l.rel = "stylesheet"; l.href = "ghe.css" + V; l.onload = l.onerror = () => { main.replaceChildren(page); build(); }; setTimeout(() => page.isConnected || l.onload(), 4000); document.head.append(l); }
+  { const l = el("link"); l.rel = "stylesheet"; l.href = "ghe.css" + V; let ve = false; l.onload = l.onerror = () => { if (ve) return; ve = true; main.replaceChildren(page); build(); }; setTimeout(l.onload, 4000); document.head.append(l); }
   /* ---- Hành khách: đầu thú tròn, ô 64x64. Mắt nhắm khi ngồi chờ, mở khi được chọn ---- */
   const c = (x, y, r, f) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`, e = (x, y, a, b, f) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}"/>`, two = (fn, x, ...r) => fn(x, ...r) + fn(64 - x, ...r);
   const tri = (f, k = 0) => `<path d="M${13 - k} 30L${14 - k} ${8 - k}L31 19Z" fill="${f}"/><path d="M${51 + k} 30L${50 + k} ${8 - k}L33 19Z" fill="${f}"/>`;
