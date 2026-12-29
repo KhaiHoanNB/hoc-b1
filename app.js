@@ -769,13 +769,12 @@ window.addEventListener("message", e => {
   try { const m = JSON.parse(e.data); if (m.listenTo === "configurePlayer" && m.height > 0) f.style.height = Math.min(760, Math.max(170, Math.ceil(m.height))) + "px"; } catch {}
 });
 // Tập Slow German: năm câu Richtig/Falsch tự soạn, chấm ngay tại trang
-// Hướng dẫn mở lời thoại ngay trong trình phát (x[10]: T = chạy theo tiếng, I = văn bản, rỗng = tập này không có)
-const sgHelp = x => h("div.sgh", null, h("h4", null, "Cách mở lời thoại"), x[10] ? h("ol", null,
+// Hướng dẫn mở lời thoại ngay trong trình phát (x[10]: T = chạy theo tiếng, I = văn bản)
+const sgHelp = x => h("div.sgh", null, h("h4", null, "Cách mở lời thoại"), h("ol", null,
   h("li", null, "Nghe hai lần trước đã, chưa nhìn chữ."),
   h("li", null, "Bấm nút ", h("span.sgk", { role: "img", "aria-label": "ba chấm" }, "•••"), " ở góc dưới bên phải trình phát."),
   h("li", null, "Chọn mục ", h("b", { lang: "en" }, x[10] === "T" ? "Transcript" : "Episode info"), x[10] === "T" ? ". Chữ tự chạy theo tiếng đang đọc." : ". Lời thoại nằm trong đó, cuộn xuống để đọc tiếp."),
-  h("li", null, "Đọc xong, bấm ", h("span.sgk.on", { role: "img", "aria-label": "ba chấm" }, "•••"), " lần nữa để đóng lại."))
-  : h("p", null, "Riêng tập này trình phát không có sẵn lời thoại. Bạn đọc ở ", h("a", { href: x[4], target: "_blank", rel: "noopener" }, "trang của tập này"), "."));
+  h("li", null, "Đọc xong, bấm ", h("span.sgk.on", { role: "img", "aria-label": "ba chấm" }, "•••"), " lần nữa để đóng lại.")));
 function sgCard(id, onres) {
   const x = D.hear.get(id), box = h("div.hqs"), foot = h("div", { role: "status" });
   const show = () => {
