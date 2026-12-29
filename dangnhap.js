@@ -82,6 +82,6 @@
       setTimeout(() => { main.replaceChildren(); start(name); }, matchMedia("(prefers-reduced-motion:reduce)").matches ? 0 : 1250);
     };
   };
-  if (GHE) { const s = el("script"); s.src = "ghe.js" + V; s.onload = () => window.B1_GHE({ list, LOP, V, el, xem, start }); s.onerror = ask; document.body.append(s); return; }
+  if (GHE) { const s = el("script"); s.src = "ghe.js" + V; s.onload = () => window.B1_GHE({ list, LOP, V, el, xem, start, gaP, canh: () => ga.canh }); s.onerror = ask; document.body.append(s); return; }
   ask();
 })();

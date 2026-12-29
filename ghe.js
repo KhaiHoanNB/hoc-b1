@@ -1,6 +1,6 @@
 "use strict";
 // Cách vào học thứ hai: chọn ghế trên tàu. Chỉ mở khi địa chỉ có ?ghe
-window.B1_GHE = ({ list, LOP, V, el, xem, start }) => {
+window.B1_GHE = ({ list, LOP, V, el, xem, start, gaP, canh }) => {
   const main = document.querySelector("#main"), calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
   { const l = el("link"); l.rel = "stylesheet"; l.href = "ghe.css" + V; document.head.append(l); }
   /* ---- Hành khách: đầu thú tròn, ô 64x64. Mắt nhắm khi ngồi chờ, mở khi được chọn ---- */
@@ -26,28 +26,44 @@ window.B1_GHE = ({ list, LOP, V, el, xem, start }) => {
   const DRIVER = ["#1c3558", () => c(32, 37, 20.500, "#23303a") + `<path d="M32 30Q24 24 18 32Q14 44 32 54Q50 44 46 32Q40 24 32 30Z" fill="#fff"/>` + eyes(37, 7) + `<path d="M27 42L32 39.500l5 2.500L32 47Z" fill="#f59a1b"/><path d="M13 23Q14 9 32 9T51 23Z" fill="#1c3558"/><path d="M12 22h40q3 5-2 5Q32 21 14 27q-5 0-2-5Z" fill="#101f35"/><circle cx="32" cy="15.500" r="3.200" fill="#ffd02e"/>`];
   const pet = ([shirt, fn]) => `<svg viewBox="0 0 64 72" class="pet" aria-hidden="true" focusable="false"><path d="M10 72Q10 54 32 54T54 72Z" fill="${shirt}"/><path d="M25 55q7 6 14 0" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.400"/><g class="hd">${fn()}</g></svg>`;
 
-  const ppl = list.filter(n => n.trim().toLowerCase() !== "test"), test = list.find(n => n.trim().toLowerCase() === "test"), rows = Math.max(4, Math.ceil(ppl.length / 4)), seatNo = i => Math.floor(i / 4) + 1 + "ABCD"[i % 4];
-  const page = el("section", "ga2"), head = el("div", "g2h"), h1 = el("h1", "", "Tìm ghế của bạn"), way = el("div", "way"), car = el("div", "car"), cab = el("div", "cab"), hall = el("div", "hall"), sheet = el("div", "sheet"), all = [];
-  h1.tabIndex = -1; head.append(el("p", "tag", `Tàu ${LOP} · 30 trạm ôn kiến thức B1`), h1); hall.style.setProperty("--rows", rows);
-  const seat = (name, no, who, cls = "") => {
-    const b = el("button", "seat " + cls); b.type = "button"; b.innerHTML = `<span class="chair">${pet(who)}</span>`; b.append(el("b", "", name)); b.setAttribute("aria-label", `${name}, ${no}`); b.setAttribute("aria-pressed", "false");
-    b.style.setProperty("--i", all.length); b.onclick = () => choose(b, name, no, who); all.push(b); return b;
+  /* ---- Đoàn tàu hai tầng nhìn từ bên hông. n: số cửa sổ mỗi toa, đầu tàu trước ---- */
+  const ppl = list.filter(n => n.trim().toLowerCase() !== "test"), test = list.find(n => n.trim().toLowerCase() === "test"), all = [];
+  const page = el("section", "ga2"), head = el("div", "g2h"), h1 = el("h1", "", "Tìm chỗ của bạn"), way = el("div", "way"), sheet = el("div", "sheet"), hide = x => (x.setAttribute("aria-hidden", "true"), x), draw = (cls, html) => { const d = hide(el("div", cls)); d.innerHTML = html; return d; };
+  h1.tabIndex = -1; head.append(el("p", "tag", `Tàu ${LOP} · 30 trạm ôn kiến thức B1`), h1); sheet.hidden = true; page.append(head, way, sheet); main.replaceChildren(page);
+  const wheel = x => `<g transform="translate(${x} 27)"><circle r="17" fill="#1b2423"/><circle r="13.500" fill="#8b9a97"/><g class="sp"><circle r="10" fill="#5c6a67"/><path d="M0-10V10M-10 0H10M-7-7L7 7M7-7L-7 7" stroke="#8b9a97" stroke-width="2.200"/></g><circle r="3.500" fill="#dfe6e3"/></g>`;
+  const bogie = `<svg viewBox="0 0 122 46" focusable="false"><path d="M6 4H116L108 24H92L84 14H38L30 24H14Z" fill="#26302f"/>${wheel(28)}${wheel(94)}<path d="M50 16h22v9H50Z" fill="#3b4846"/></svg>`;
+  const panto = `<svg viewBox="0 0 96 46" focusable="false"><path d="M14 4H82" stroke="#cfd8d5" stroke-width="4" stroke-linecap="round"/><path d="M48 5L72 24L40 41M48 5L30 20" fill="none" stroke="#9fb0ac" stroke-width="3" stroke-linejoin="round"/><path d="M20 41h56v5H20Z" fill="#44524f"/><path d="M28 34h7v8h-7ZM62 34h7v8h-7Z" fill="#a4553c"/></svg>`;
+  const cabin = `<svg viewBox="0 0 170 270" preserveAspectRatio="none" focusable="false"><defs><linearGradient id="gk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2c5552"/><stop offset=".55" stop-color="#17302f"/><stop offset="1" stop-color="#0f2221"/></linearGradient></defs>
+<path d="M0 0H48C92 0 112 22 126 62L156 150Q168 184 168 214V270H0Z" fill="#ffd02e"/><path d="M0 0H48C92 0 112 22 126 62L129 71C112 32 92 9 48 9H0Z" fill="#fff" opacity=".55"/>
+<path d="M66 24C92 26 103 42 113 68L140 146H92Q82 146 80 136L62 36Q60 24 66 24Z" fill="url(#gk)"/><path d="M84 32L112 146H98L74 29Z" fill="#fff" opacity=".13"/><path d="M114 138L96 112" stroke="#0b1514" stroke-width="2.500"/>
+<path d="M0 240H168V270H0Z" fill="#2b3432"/><path d="M0 236H168V241H0Z" fill="#d99f00"/><path d="M126 190L163 180Q167 196 168 214H131Q122 204 126 190Z" fill="#1b2423"/><path d="M139 192L162 186L165 202L142 205Z" fill="#fffbe0"/><path d="M140 246H170V260H140Z" fill="#141b1a"/></svg>`;
+  const ledB = t => `<span class="led">${t}</span>`;
+  const seat = (name, where, who, cls = "") => {
+    const b = el("button", "seat " + cls); b.type = "button"; b.innerHTML = `<span class="pane">${pet(who)}</span>`; b.append(el("b", "", name)); b.setAttribute("aria-label", `${name}, ${where}`); b.setAttribute("aria-pressed", "false");
+    b.style.setProperty("--i", all.length); b.onclick = () => choose(b, name, where, who); all.push(b); return b;
   };
-  for (let i = 0; i < rows * 4; i++) {
-    const s = ppl[i] ? seat(ppl[i], "ghế " + seatNo(i), Z[i % Z.length]) : Object.assign(el("div", "seat none"), { innerHTML: '<span class="chair"></span>' });
-    s.style.setProperty("--r", Math.floor(i / 4) + 1); s.style.setProperty("--c", [1, 2, 4, 5][i % 4]); if (!ppl[i]) s.setAttribute("aria-hidden", "true"); hall.append(s);
+  let mode = "";
+  function build() {
+    const w = innerWidth, m = w >= 1080 ? "dai" : w >= 660 ? "hai" : "nho"; if (m === mode || page.classList.contains("chay")) return; mode = m; clear(); all.length = 0; way.className = "way " + m; way.replaceChildren();
+    const size = m === "nho" ? [4, 6] : [6, 8], cars = [size[0]]; while (cars.reduce((a, b) => a + b) < ppl.length) cars.push(size[1]);
+    let k = 0;
+    cars.forEach((n, t) => {
+      const track = m === "dai" && t ? way.firstChild : el("div", "track"), car = el("div", "car" + (t ? "" : " loco")), body = el("div", "body"), decks = el("div", "decks"); decks.style.setProperty("--n", n / 2); if (!track.parentNode) way.append(track);
+      for (let i = 0; i < n; i++, k++) decks.append(ppl[k] ? seat(ppl[k], `toa ${t + 1}, tầng ${i < n / 2 ? "trên" : "dưới"}`, Z[k % Z.length]) : hide(Object.assign(el("div", "seat none"), { innerHTML: '<span class="pane"></span>' })));
+      const door = draw("door", `<i></i><i></i>`); body.append(decks, door);
+      if (!t) { const cab = el("div", "cab"); cab.append(draw("cabs", cabin), draw("beam", ""), draw("dest", ledB("B1"))); if (test) cab.append(seat(test, "buồng lái", DRIVER, "drv")); else cab.append(draw("seat drv", `<span class="pane">${pet(DRIVER)}</span>`)); body.append(cab); }
+      car.append(draw("roof", t === cars.length - 1 || m !== "dai" ? panto : ""), body, draw("skirt", `<span>${LOP}</span>`), draw("bog b1", bogie), draw("bog b2", bogie)); track.append(car);
+    });
+    gaP.then(() => way.querySelectorAll(".track").forEach(t => { if (canh() && !t.querySelector(".sky")) t.insertAdjacentHTML("afterbegin", canh()); }));
   }
-  const aisle = el("div", "aisle"); aisle.setAttribute("aria-hidden", "true"); aisle.append(el("span", "", LOP), el("i"), el("span", "", "B1")); hall.append(aisle);
-  const glass = el("div", "glass"); glass.setAttribute("aria-hidden", "true"); cab.append(glass, el("i", "lamp l1"), el("i", "lamp l2")); if (test) cab.append(seat(test, "buồng lái", DRIVER, "drv"));
-  for (const k of ["w1", "w2"]) { const w = el("div", "wins " + k); w.setAttribute("aria-hidden", "true"); w.append(...Array.from({ length: rows }, () => el("i"))); car.append(w); }
-  car.append(cab, hall, el("div", "tail")); way.append(car); page.append(head, way, sheet); sheet.hidden = true; main.replaceChildren(page);
+  addEventListener("resize", () => page.isConnected && build());
 
   let stop = null;
-  function clear(focus) { stop?.(); stop = null; window.B1_DU = null; const p = car.querySelector(".pick"); all.forEach(b => { b.classList.remove("pick"); b.setAttribute("aria-pressed", "false"); }); page.classList.remove("chon"); sheet.hidden = true; h1.textContent = "Tìm ghế của bạn"; if (focus) p?.focus(); }
+  function clear(focus) { stop?.(); stop = null; window.B1_DU = null; const p = way.querySelector(".pick"); all.forEach(b => { b.classList.remove("pick"); b.setAttribute("aria-pressed", "false"); }); page.classList.remove("chon"); sheet.hidden = true; h1.textContent = "Tìm chỗ của bạn"; if (focus) p?.focus(); }
   function choose(b, name, no, who) {
     if (page.classList.contains("chay")) return; if (b.classList.contains("pick")) return clear(true);
     clear(); b.classList.add("pick"); b.setAttribute("aria-pressed", "true"); page.classList.add("chon"); h1.textContent = `Chào ${name.trim().split(/\s+/).pop()}!`;
-    const info = el("div", "si"), at = el("p", "", "Đang xem bạn học tới trạm nào…"), num = el("div", "sn"), go = el("button", "go", "Khởi hành"), no2 = el("button", "", "Đổi ghế"), av = el("div", "sa"), d = el("b", "", "…"); at.setAttribute("role", "status");
+    const info = el("div", "si"), at = el("p", "", "Đang xem bạn học tới trạm nào…"), num = el("div", "sn"), go = el("button", "go", "Khởi hành"), no2 = el("button", "", "Đổi chỗ"), av = el("div", "sa"), d = el("b", "", "…"); at.setAttribute("role", "status");
     av.innerHTML = pet(who); info.append(el("small", "", no[0].toUpperCase() + no.slice(1)), el("b", "", name), at); num.append(el("span", "", "Trạm"), d); go.type = no2.type = "button"; const act = el("div", "sb"); act.append(go, no2);
     sheet.replaceChildren(av, info, num, act); sheet.hidden = false; go.focus({ preventScroll: true });
     if (!calm) b.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -59,4 +75,5 @@ window.B1_GHE = ({ list, LOP, V, el, xem, start }) => {
     if (ev.key === "Escape" && !sheet.hidden && !page.classList.contains("chay")) return clear(true);
     const i = all.indexOf(document.activeElement), k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[ev.key]; if (i >= 0 && k) { ev.preventDefault(); all[(i + k + all.length) % all.length].focus(); }
   });
+  build();
 };
