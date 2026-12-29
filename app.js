@@ -198,6 +198,7 @@ function page(back, title, ...kids) {
 const bar = p => h("div.bar", { "aria-hidden": true }, h("i", { style: `width:${Math.round(p * 100)}%` }));
 
 const NAMES = { r: "Ôn thẻ đến hạn", i: "Nói Teil 1: giới thiệu bản thân", w: "Từ vựng", p: "Cụm từ", s: "Cấu trúc", v: "Động từ bất quy tắc", g: "Bài trong sách", l: "Luyện nghe", x: "Viết lại câu", m: "Thi thử", a: "", b: "", e: "Viết email", q: "Kiểm tra cuối trạm" };
+const dangDo = (p, k) => { const co = x => !!getDo(x); return k === "w" || k === "p" || k === "v" ? !!p.g?.[k]?.some(g => co("n:" + g[2][0])) : k === "s" ? !!p.s?.some(i => co("c:" + i)) : k === "r" ? co("r" + p.d) : k === "q" ? (x => !!x?.L && x.i < x.L.length)(getDo("q" + p.d)) : false; };   // việc này có bài làm dở không
 function tasksOf(p) {
   const T = [], study = p.k > 0, add = (k, name, sub, min, extra) => T.push({ k, name: name || NAMES[k], sub, min, extra });
   const top = id => D.top.get(id), tn = id => `Teil ${top(id).t}: ${top(id).de}`;
@@ -305,7 +306,7 @@ function viewDay(d, home) {
   const p = D.plan[d - 1], T = tasksOf(p), left = T.filter(t => !t.extra && !isDone(d, t.k)), mins = left.reduce((a, t) => a + t.min, 0), pr = ratio(p);
   const li = t => { const ok = isDone(d, t.k), open = canDo(p, t); return h("li" + (ok ? ".done" : t === left[0] ? ".next" : open ? "" : ".shut"), null,
     h("span.tick", null, h("input", { type: "checkbox", id: `t${d}${t.k}`, checked: ok, disabled: true, "aria-label": (ok ? "Đã xong: " : "Chưa xong: ") + t.name })),
-    h("a", { href: open ? `#ngay-${d}-${t.k}` : null, "aria-disabled": open ? null : "true" }, h("i.pic", { "data-t": t.k }, icon(t.k), !open && h("i.khoa2", null, svg("0 0 24 24", LOCK, "ic"))), h("span", null, h("b", null, t.name), h("span.muted.small", null, t.sub)), h("span.min", null, `${t.min} phút`))); };
+    h("a", { href: open ? `#ngay-${d}-${t.k}` : null, "aria-disabled": open ? null : "true" }, h("i.pic", { "data-t": t.k }, icon(t.k), !open && h("i.khoa2", null, svg("0 0 24 24", LOCK, "ic"))), h("span", null, h("b", null, t.name), h("span.muted.small", null, open && dangDo(p, t.k) && h("b.dd", null, "Đang làm dở · "), t.sub)), h("span.min", null, `${t.min} phút`))); };
   const known = Object.values(S.c).filter(c => c[0] >= 1).length, stat = (n, t, href) => h(href ? "a" : "div", { href }, h("b", null, String(n)), t);
   const tr = h("div.rail", { "aria-hidden": true }, SC(p.k || 0), h("div.run", { style: `--x:${lastX}` }, train())), week = Math.min(3, Math.floor((d - 1) / 7));
   main.replaceChildren(
@@ -514,7 +515,7 @@ function stages(id) {
   return [() => Q.sC(x), ...g.map(t => () => Q.sT(x, t)), ...O.map(e => () => Q.sO(x, e)), ...r.map(t => () => Q.sT(x, t))].map((f, i) => Object.assign(f, { k: i }));
 }
 // Vẽ một câu hỏi; done(đúng?) chạy khi bấm Câu tiếp
-function askQ(q, done) {
+function askQ(q, done, early) {
   const fb = h("div", { role: "status" }), root = h("div.stage"); let over = false;
   const good = v => [q.ans, ...(q.alts || [])].some(a => uml(v) === uml(a));
   const judge = (ok, btn) => {
@@ -522,8 +523,8 @@ function askQ(q, done) {
     root.querySelectorAll(".opts button, .bank button, .line button").forEach(b => { b.disabled = true; if (b.dataset.v === q.ans && q.opts) b.classList.add("ok"); }); if (btn && !ok) btn.classList.add("no");
     const nx = h("button.pri", { onclick: () => { hush(); done(res); } }, "Câu tiếp"), msg = h("p");
     const show = () => { fb.className = "fb " + (res ? "yes" : "nope"); put(msg, h("span." + (res ? "good" : "bad"), null, res ? "Đúng. " : "Chưa đúng. "), !ok && h("span.de", { lang: "de" }, q.ans)); };
-    show();
-    put(fb, msg, q.note && h("p.muted", null, q.note), h("div.row", null, nx, q.say && h("span.v", { style: "margin:0" }, say(q.say)), !ok && q.loose && h("button", { onclick: e => { res = true; show(); e.target.remove(); nx.focus(); } }, "Câu của tôi cũng đúng")));
+    show(); early?.(res);
+    put(fb, msg, q.note && h("p.muted", null, q.note), h("div.row", null, nx, q.say && h("span.v", { style: "margin:0" }, say(q.say)), !ok && q.loose && h("button", { onclick: e => { res = true; show(); early?.(true); e.target.remove(); nx.focus(); } }, "Câu của tôi cũng đúng")));
     nx.focus({ preventScroll: true }); nx.scrollIntoView({ block: "nearest" });
   };
   let body;
@@ -561,27 +562,36 @@ function matchQ(ids, done) {
   setTimeout(() => { if (box.isConnected && document.activeElement === document.body) box.focus({ preventScroll: true }); });
   return box;
 }
-// Nhóm đang làm dở: nhớ các câu còn lại trên máy này để lần sau làm tiếp
-const remake = (k, id) => Object.assign(() => Q[k](id), { k }), HALF = KEY + "-dang-do";
-const halfAll = () => { try { return JSON.parse(localStorage.getItem(HALF)) || {}; } catch { return {}; } };
-const halfOf = ids => { const x = halfAll()[ids[0]]; return x && x.g === ids.join() && now() - x.ts < 3 * 864e5 && x.ts > (S.s.xoa?.[0] || 0) && x.q.length && x.q.every(([id, k]) => IDX.has(id) && Q[k]) ? x : null; };
-function keepHalf(ids, q, miss, n) { const a = halfAll(), L = q.filter(e => e.f).map(e => [e.id, e.f.k]); if (L.length && n > 0) a[ids[0]] = { g: ids.join(), ts: now(), q: L, m: [...miss], n }; else delete a[ids[0]]; try { localStorage.setItem(HALF, JSON.stringify(a)); } catch {} }
-// Chạy một hàng bài tập. Sai thì hỏi lại sau 3 câu và thêm một dạng khác ở cuối.
+// Bài đang làm dở: lưu sau từng câu, đi chung với tiến độ (ngăn f, khóa "do:...") nên mở máy khác vẫn làm tiếp được
+const remake = (k, id) => Object.assign(() => Q[k](id), { k });
+function keepDo(key, o) { const k = "do:" + key, v = o ? JSON.stringify(o) : ""; if ((S.f[k]?.[1] || "") === v) return; S.f[k] = [Math.max(now(), (S.f[k]?.[0] || 0) + 1), v]; changed("chinh"); }
+function getDo(key) { const v = S.f["do:" + key]; if (!v?.[1] || v[0] < (S.s.xoa?.[0] || 0) || now() - v[0] > 14 * 864e5) return null; try { const o = JSON.parse(v[1]); return o && typeof o === "object" ? o : null; } catch { return null; } }
+const maker = (id, k) => { const e = IDX.get(id); if (!e) return null; if (e[0] === "s") return stages(id).find(f => f.k === k) || null; return Object.hasOwn(Q, k) && typeof Q[k] === "function" ? remake(k, id) : null; };
+// Hàng câu còn lại của một bài dở; g: dấu nhận dạng nhóm, đổi nội dung thì bỏ
+function halfOf(key, g = "") {
+  const x = getDo(key); if (!x || (x.g || "") !== g || !Array.isArray(x.q) || !x.q.length || !Array.isArray(x.m)) return null;
+  const L = x.q.map(z => Array.isArray(z) && maker(z[0], z[1]) && { id: z[0], f: maker(z[0], z[1]) }); return L.every(Boolean) ? { L, m: x.m.filter(i => IDX.has(i)), n: +x.n || 0, t: +x.t || L.length } : null;
+}
+const groupKey = ids => "n:" + ids[0];
+try { const k0 = KEY + "-dang-do", a = JSON.parse(localStorage.getItem(k0) || "null"); localStorage.removeItem(k0); for (const i in a || {}) if (now() - a[i].ts < 3 * 864e5 && !S.f["do:n:" + i]) keepDo("n:" + i, { g: a[i].g, q: a[i].q, m: a[i].m, n: a[i].n }); } catch {}   // bản cũ nhớ riêng trên máy
+const headQ = (t, again) => h("div.headq", null, h("p.muted", null, t), again && h("button.lai", { type: "button", onclick: again }, "Làm lại từ đầu"));
+// Chạy một hàng bài tập. Sai thì hỏi lại sau 3 câu và thêm một dạng khác ở cuối. o.key: nơi nhớ bài dở; o.half: làm tiếp từ đó
 function run(box, L, o) {
-  const q = [...L], miss = new Set(o.miss), extra = new Set(o.miss); let n = o.n || 0;
+  let q = [...(o.half?.L || L)], miss = new Set(o.half?.m), extra = new Set(miss), n = o.half?.n || 0; const total = o.half?.t || o.total || 0;
+  const save = (q, miss, n) => { if (!o.key) return; const R = q.filter(e => e.f).map(e => [e.id, e.f.k]); keepDo(o.key, R.length && n ? { g: o.g || "", q: R, m: [...miss], n, t: total } : null); };
   const step = () => {
-    o.save?.(q, miss, n); if (!q.length) { onKey = null; return o.done(miss); }
-    const e = q.shift(), tot = n + q.length + 1, head = [h("p.muted", null, `${o.label ? o.label + " · " : ""}Còn ${q.length + 1} câu`), bar(n / tot)];
+    save(q, miss, n); if (!q.length) { onKey = null; return o.done(miss, total); }
+    const e = q.shift(), tot = n + q.length + 1, head = [headQ(`${o.label ? o.label + " · " : ""}Còn ${q.length + 1} câu`, n > 0 && o.again), bar(n / tot)];
     const finish = id => { if (!q.some(z => z.id === id)) o.item(id, miss.has(id)); };
     if (e.match) return put(box, ...head, matchQ(e.match, bad => { n++; bad.forEach(id => { miss.add(id); const [k] = IDX.get(id); const m = k === "w" ? "mean" : k === "p" ? "pmean" : "prat"; q.splice(Math.min(2, q.length), 0, { id, f: remake(m, id) }); }); step(); }));
-    put(box, ...head, askQ(e.f(), ok => {
-      n++;
-      if (!ok) {
-        miss.add(e.id); q.splice(Math.min(3, q.length), 0, e);
-        if (!extra.has(e.id)) { extra.add(e.id); const s = stages(e.id).filter(f => f.k !== e.f.k); q.push({ id: e.id, f: pick(s.length ? s : [e.f], 1)[0] }); }
-      } else finish(e.id);
-      step();
-    }));
+    let bonus = null, kept = false;
+    const after = ok => {
+      if (ok) return [q, miss, extra]; const Q2 = [...q], M = new Set(miss).add(e.id), X = new Set(extra); Q2.splice(Math.min(3, Q2.length), 0, e);
+      if (!X.has(e.id)) { X.add(e.id); if (!bonus) { const s = stages(e.id).filter(f => f.k !== e.f.k); bonus = pick(s.length ? s : [e.f], 1)[0]; } Q2.push({ id: e.id, f: bonus }); }
+      return [Q2, M, X];
+    };
+    const early = ok => { if (ok && !kept) { kept = true; finish(e.id); } const [a, b] = after(ok); save(a, b, n + 1); if (!a.length) o.last?.(); };   // lưu ngay khi chấm, chưa cần bấm Câu tiếp
+    put(box, ...head, askQ(e.f(), ok => { [q, miss, extra] = after(ok); n++; step(); }, early));
     const i = box.querySelector("#ans"); if (i) i.focus({ preventScroll: true });
   };
   step();
@@ -605,7 +615,7 @@ function groups(G, o) {
     nx >= 0 && h("p", null, h("a.btn.pri", { href: `#${o.base}-${nx + 1}` }, (n ? "Học tiếp: " : "Bắt đầu: ") + G[nx][0])),
     h("ul.gro", null, G.map(([t, vi, ids], i) => { const k = ids.filter(got).length, st = full[i] ? "full" : k ? "part" : "new"; return h("li." + st + (i === nx ? ".next" : ""), null, h("a", { href: `#${o.base}-${i + 1}` },
       h("i.num", null, full[i] ? svg("0 0 24 24", '<path d="M5 12.500l4.500 4.500L19 7.500"/>', "ic") : String(i + 1)), h("span.gt", null, h("b", { lang: /^(Nhóm|Cụm|Đi)/.test(t) ? null : "de" }, t), vi && h("span.muted.small", null, vi), h("span.pre2", { lang: ids[0][0] === "v" ? null : "de" }, ids.slice(0, 5).map(z => z[0] === "v" ? W(z)[2] : brief(z)).join(", ") + (ids.length > 5 ? "…" : ""))),
-      h("em", null, halfOf(ids) ? "Đang dở" : full[i] ? "Xong" : k ? `${k}/${ids.length}` : `${ids.length} mục`))); })),
+      h("em", null, halfOf(groupKey(ids), ids.join()) ? "Đang dở" : full[i] ? "Xong" : k ? `${k}/${ids.length}` : `${ids.length} mục`))); })),
     h("h2", null, "Luyện tổng hợp"), h("ul.tiles.two.calm", null,
       h("li", null, h(learnt > 5 ? "a" : "div", { href: learnt > 5 ? `#${o.base}-on` : null }, h("b", null, "Thử tài trí nhớ 🎲"), h("span.muted.small", null, learnt > 5 ? `${Math.min(20, learnt)} câu bất kỳ trong ${learnt} mục đã học` : "Mở khi bạn đã học trên 5 mục"))),
       h("li", null, h(dn ? "a" : "div", { href: dn ? `#${o.base}-kt` : null }, h("b", null, "Kiểm tra cả bài"), h("span.muted.small", null, dn ? `${Math.min(25, learnt)} câu khó, phần lớn phải tự viết` : "Mở khi xong ít nhất một nhóm")))));
@@ -613,8 +623,8 @@ function groups(G, o) {
 // Mở theo đường dẫn: danh sách, một nhóm, ôn trộn hoặc kiểm tra
 function lessons(G, sub, o) {
   const back = [`#${o.base}`, o.title], all = G.flatMap(g => g[2]).filter(got);
-  if (sub === "on") return mixed(pick(all, 20), { back, title: "Thử tài trí nhớ 🎲" });
-  if (sub === "kt") return mixed(pick(all, 25), { back, title: "Kiểm tra cả bài" });
+  if (sub === "on") return mixed(pick(all, 20), { back, title: "Thử tài trí nhớ 🎲", key: `${o.base}-on`, again: () => lessons(G, sub, o) });
+  if (sub === "kt") return mixed(pick(all, 25), { back, title: "Kiểm tra cả bài", key: `${o.base}-kt`, again: () => lessons(G, sub, o) });
   const g = G[+sub - 1]; if (!g) return groups(G, o);
   practice(g[2], { back, title: g[0], sub: g[1], pos: `Nhóm ${sub}/${G.length}`, done: () => checkAll(G, o), next: () => { const i = [...G.keys()].map(k => (k + +sub) % G.length).find(k => !G[k][2].every(got)); return i == null ? null : [`#${o.base}-${i + 1}`, G[i][0]]; } });
 }
@@ -622,9 +632,9 @@ const hard = id => { const s = stages(id); return pick(s.slice(Math.floor(s.leng
 const report = m => m.size > 0 && h("ul.lines", null, [...m].map(id => h("li", null, line(id))));
 function mixed(ids, o) {
   if (!ids.length) { location.replace(o.back[0]); return; }
-  const box = h("div"); page(o.back, o.title, box);
-  run(box, shuf(ids).map(id => ({ id, f: hard(id) })), { item: (id, m) => { if (m) commit(id, true); }, done: m => {
-    put(box, h("div.card", null, h("h3", null, `Đúng ngay ${ids.length - m.size}/${ids.length} mục`), h("p", null, m.size ? "Đọc lại các mục còn sai, mai trang sẽ hỏi lại:" : "Không sai mục nào."), report(m)), h("div.row", null, h("a.btn.pri", { href: o.back[0] }, "Về danh sách nhóm")));
+  const box = h("div"), half = halfOf(o.key); page(o.back, o.title, box); if (half) toast("Làm tiếp từ câu đang dở.");
+  run(box, shuf(ids).map(id => ({ id, f: hard(id) })), { key: o.key, half, total: ids.length, again: () => { keepDo(o.key, null); o.again(); }, item: (id, m) => { if (m) commit(id, true); }, done: (m, total) => {
+    put(box, h("div.card", null, h("h3", null, `Đúng ngay ${total - m.size}/${total} mục`), h("p", null, m.size ? "Đọc lại các mục còn sai, mai trang sẽ hỏi lại:" : "Không sai mục nào."), report(m)), h("div.row", null, h("a.btn.pri", { href: o.back[0] }, "Về danh sách nhóm")));
     box.querySelector(".pri").focus({ preventScroll: true });
   } });
 }
@@ -632,35 +642,36 @@ function mixed(ids, o) {
 function practice(ids, o) {
   const box = h("div"); page(o.back, o.title, box);
   const intro = () => {
-    onKey = null; hush(); const again = ids.every(got), half = halfOf(ids), known = new Set(ids.filter(got));
+    onKey = null; hush(); const again = ids.every(got), known = new Set(ids.filter(got));
     const go = h("button.pri", { onclick: () => begin(again && known.size === ids.length ? new Set() : known) }), all1 = h("button", { onclick: () => { const on = known.size < ids.length; ids.forEach(id => { on ? known.add(id) : known.delete(id); $("#k-" + id).checked = on; }); label(); } });
     const label = () => { const f = known.size === ids.length; all1.textContent = f ? "Khoan, chưa chắc!" : "Biết tuốt rồi! 😎"; go.textContent = f ? again ? "Luyện lại cả nhóm" : "Đánh dấu xong nhóm" : known.size ? again ? `Luyện lại ${ids.length - known.size} mục` : `Luyện ${ids.length - known.size} mục còn lại` : again ? "Luyện lại cả nhóm" : "Luyện nhóm này"; };
     put(box, h("p.muted", null, `${o.pos}${o.sub ? " · " + o.sub : ""}. ${again ? "Bạn đã học xong nhóm này. Quên mục nào thì bấm bỏ chọn để luyện lại mục đó." : "Đọc to từng mục, đánh dấu mục đã thuộc để khỏi luyện."}`),
-      half && h("section.card.half", null, h("div", null, h("b", null, "Bạn đang làm dở nhóm này"), h("p.muted.small", null, `Đã làm ${half.n} câu, còn ${half.q.length} câu.`)), h("button.pri", { onclick: () => play(half.q.map(([id, k]) => ({ id, f: remake(k, id) })), [...new Set(half.q.map(z => z[0]))], half) }, "Làm tiếp")),
       h("ul.tasks", null, ids.map(id => h("li.learn", null, h("span.v", null, sayIc(sayOf(id))), h("div", null, line(id)), h("label.know", null, h("input", { type: "checkbox", id: "k-" + id, "aria-label": "Đã thuộc: " + brief(id), checked: known.has(id), onchange: e => { e.target.checked ? known.add(id) : known.delete(id); label(); } }), h("span.k0", { "aria-hidden": "true" }, "Đã thuộc"), h("span.k1", { "aria-hidden": "true" }, "Dễ ợt 😎"))))),
       h("div.row.sticky", null, all1, go));
     label(); scrollTo(0, 0);
   };
   const begin = known => {
-    known.forEach(id => { if (!got(id)) grade(id, 2); }); const T = ids.filter(id => !known.has(id)); if (!T.length) { keepHalf(ids, [], [], 0); return recap(T, new Set()); }
+    known.forEach(id => { if (!got(id)) grade(id, 2); }); const T = ids.filter(id => !known.has(id)); if (!T.length) { keepDo(key, null); return recap(T, new Set()); }
     const st = T.map(id => stages(id)), max = Math.max(...st.map(s => s.length)), L = T.length > 2 ? [{ match: T }] : [];
     for (let r = 0; r < max; r++) L.push(...shuf(T.map((id, i) => st[i][r] && { id, f: st[i][r] }).filter(Boolean)));
     play(L, T);
   };
-  const play = (L, T, h) => { run(box, L, { label: o.pos, item: commit, done: m => recap(T, m), save: (q, m, n) => keepHalf(ids, q, m, n), miss: h?.m, n: h?.n }); scrollTo(0, 0); };
+  const key = groupKey(ids), play = (L, T, half) => { run(box, L, { key, g: ids.join(), total: T.length, half, label: o.pos, item: commit, last: () => o.done?.(), done: m => recap(T, m), again: () => { keepDo(key, null); intro(); } }); scrollTo(0, 0); };
   const recap = (T, m) => {
     onKey = null; o.done?.(); const nx = o.next();
     put(box, h("div.card", null, h("h3", null, "Xong nhóm này"), h("p", null, m.size ? `${m.size} mục bạn sai ít nhất một lần. Mai trang sẽ hỏi lại.` : T.length ? "Không sai mục nào." : "Đã đánh dấu cả nhóm là đã biết."), report(m), !nx && h("p", null, "Bạn đã học hết các nhóm của bài.")),
       h("div.row", null, nx && h("a.btn.pri", { href: nx[0] }, "Nhóm tiếp theo: " + nx[1]), h("a.btn" + (nx ? "" : ".pri"), { href: o.back[0] }, "Danh sách nhóm"), T.length > 0 && h("button", { onclick: intro }, "Luyện lại")));
     box.querySelector(".pri").focus({ preventScroll: true }); scrollTo(0, 0);
   };
-  intro();
+  const half = halfOf(key, ids.join()); if (half) { toast("Làm tiếp từ câu đang dở."); play([], [...new Set(half.L.map(z => z.id))], half); } else intro();
 }
 // Ôn thẻ: mỗi mục một câu, sai thì hỏi lại
 function review(ids, o) {
-  if (!ids.length) { o.done?.(); return page(o.back, o.title, h("p", null, o.empty), h("a.btn.pri", { href: o.back[0] }, "Quay lại")); }
+  const half = halfOf(o.key);
+  if (!ids.length && !half) { o.done?.(); return page(o.back, o.title, h("p", null, o.empty), h("a.btn.pri", { href: o.back[0] }, "Quay lại")); }
   const box = h("div"); page(o.back, o.title, h("p.small", null, h("a.back", { href: "#on-the" }, "Đổi sang lật thẻ")), box);
-  run(box, ids.map(id => ({ id, f: () => { const s = stages(id); return pick(s.slice(Math.floor(s.length / 2)), 1)[0](); } })), { item: commit, done: m => { o.done?.(); put(box, h("div.card", null, h("h3", null, `Đã ôn ${ids.length} mục`), h("p", null, m.size ? `${m.size} mục còn hay quên:` : "Không sai mục nào."), m.size > 0 && h("ul.lines", null, [...m].map(id => h("li", null, line(id)))), h("a.btn.pri", { href: o.back[0] }, "Quay lại"))); } });
+  if (half) toast("Làm tiếp từ câu đang dở.");
+  run(box, ids.map(id => ({ id, f: hard(id) })), { key: o.key, half, total: ids.length, item: commit, last: () => o.done?.(), done: (m, total) => { o.done?.(); put(box, h("div.card", null, h("h3", null, `Đã ôn ${total} mục`), h("p", null, m.size ? `${m.size} mục còn hay quên:` : "Không sai mục nào."), m.size > 0 && h("ul.lines", null, [...m].map(id => h("li", null, line(id)))), h("a.btn.pri", { href: o.back[0] }, "Quay lại"))); } });
 }
 function build(w, p, v, s, n) {
   const m = n / 15, R = x => Math.round(x * m), c = w.filter(i => W(i)[10]), a = pick(c, R(4)), u = new Set(a), o = pick(p.filter(i => canOrder(W(i)[4])), R(1));
@@ -668,18 +679,22 @@ function build(w, p, v, s, n) {
     ...pick(s.flatMap(i => D.gra.get(i).T.map(t => [i, t])), R(3)).map(([i, t]) => Q.sT(D.gra.get(i), t))]);
 }
 function quiz(L, o) {
-  let i = 0, good = 0; const miss = [], box = h("div"); page(o.back, o.title, box);
+  const old = getDo(o.key), fine = old && Array.isArray(old.L) && old.L.length && old.i > 0 && old.i <= old.L.length && old.L.every(q => q && typeof q.ans === "string" && (Array.isArray(q.opts) || Array.isArray(q.order) || q.type));
+  let i = 0, good = 0, miss = []; const box = h("div"); page(o.back, o.title, box);
+  if (fine) { L = old.L; i = old.i; good = +old.good || 0; miss = (old.miss || []).map(k => L[k]).filter(Boolean); if (old.p && IDX.has(old.p)) { grade(old.p, 0); keepDo(o.key, { ...old, p: null }); } if (i < L.length) toast("Làm tiếp từ câu đang dở."); }
+  const save = (i, good, miss, p) => keepDo(o.key, { L, i, good, miss: miss.map(q => L.indexOf(q)), p });
+  const anew = () => { keepDo(o.key, null); o.again(); };
   if (!L.length) return box.append(h("p", null, "Chưa có gì để hỏi. Học vài thẻ trước đã."));
   const next = () => {
     onKey = null;
     if (i >= L.length) {
-      o.done?.(good, L.length);
+      keepDo(o.key, null); o.done?.(good, L.length);
       return put(box, h("div.card", null, h("h3", null, `${good}/${L.length} câu đúng`), h("p", null, miss.length ? "Xem lại các câu sai. Mục sai sẽ quay lại trong phần ôn." : "Không sai câu nào."),
         miss.length ? h("ul.lines", null, miss.map(q => h("li", null, h("p", { lang: "de" }, q.big || q.sub || q.ask), h("p.de", { lang: "de" }, q.ans), q.note && h("p.vi", null, q.note)))) : null),
         h("div.row", null, h("a.btn.pri", { href: o.back[0] }, arrived ? "Tàu vào trạm →" : "Quay lại"), o.again && h("button", { onclick: o.again }, "Làm bài khác")));
     }
     const q = L[i];
-    put(box, h("p.muted", null, `Câu ${i + 1}/${L.length}`), bar(i / L.length), askQ(q, ok => { if (ok) { good++; touch(); } else { miss.push(q); if (q.id) grade(q.id, 0); } i++; next(); }));
+    put(box, headQ(`Câu ${i + 1}/${L.length}`, i > 0 && o.again && anew), bar(i / L.length), askQ(q, ok => { if (ok) { good++; touch(); } else { miss.push(q); if (q.id) grade(q.id, 0); } i++; if (i < L.length) save(i, good, miss); next(); }, ok => { save(i + 1, good + (ok ? 1 : 0), ok ? miss : [...miss, q], ok ? null : q.id); if (i + 1 >= L.length) o.done?.(good + (ok ? 1 : 0), L.length); }));
     box.querySelector("#ans")?.focus({ preventScroll: true });
   };
   next();
@@ -696,15 +711,17 @@ const lessonCard = s => h("section.card", null, h("h3", null, s.n), h("p.muted",
   h("ul.lines", null, s.E.map(([a, b]) => h("li", null, h("p.de", { lang: "de" }, a), h("p.vi", null, b), h("span.v", null, say(a))))));
 function structures(ids, o) {
   const todo = ids.filter(i => !(S.c[i]?.[0] > 0)); let L = todo.length ? todo : ids; if (!todo.length) o.done?.(); const box = h("div"); page(o.back, o.title, box);
-  const at = i => {
+  const at = (i, first) => {
     onKey = null; hush(); const s = D.gra.get(L[i]), n = stages(s.id).length;
-    put(box, L.length > 1 ? h("p.muted", null, `Cấu trúc ${i + 1}/${L.length}`) : "", lessonCard(s), h("button.pri", { onclick: () => run(box, stages(s.id).map(f => ({ id: s.id, f })), { label: s.n, item: commit, done: m => {
+    put(box, L.length > 1 ? h("p.muted", null, `Cấu trúc ${i + 1}/${L.length}`) : "", lessonCard(s), h("button.pri", { onclick: () => play() }, `Luyện ${n} câu`)); scrollTo(0, 0);
+    const play = half => run(box, stages(s.id).map(f => ({ id: s.id, f })), { key: "c:" + s.id, half, label: s.n, item: commit, last: () => { if (i === L.length - 1) o.done?.(); }, again: () => { keepDo("c:" + s.id, null); at(i); }, done: m => {
       const last = i === L.length - 1; if (last) o.done?.();
       put(box, h("div.card", null, h("h3", null, `Xong: ${s.n}`), h("p", null, m.size ? "Bạn sai ít nhất một câu. Mai trang sẽ hỏi lại cấu trúc này." : "Đúng hết ngay lần đầu.")), h("div.row", null, last ? h("a.btn.pri", { href: o.back[0] }, "Quay lại") : h("button.pri", { onclick: () => at(i + 1) }, "Cấu trúc tiếp theo"), h("button", { onclick: () => at(i) }, "Luyện lại")));
       box.querySelector(".pri").focus({ preventScroll: true });
-    } }) }, `Luyện ${n} câu`)); scrollTo(0, 0);
+    } });
+    if (first) { const half = halfOf("c:" + s.id); if (half) { toast("Làm tiếp từ câu đang dở."); play(half); } }
   };
-  at(0);
+  at(Math.max(0, L.findIndex(id => halfOf("c:" + id))), true);
 }
 function rewrite(ix, o) {
   page(o.back, "Viết lại câu", h("p.muted", null, "Dùng từ trong ngoặc. Viết xong mới xem đáp án."),
@@ -824,16 +841,16 @@ const sgHelp = x => h("div.sgh", null, h("h4", null, "Cách mở lời thoại")
 function sgCard(id, onres) {
   const x = D.hear.get(id), box = h("div.hqs"), foot = h("div", { role: "status" });
   const show = () => {
-    const pick = x[8].map(() => null), old = hres(id);
+    const kept = getDo("h:" + id)?.a, pick = x[8].map((_, i) => [0, 1].includes(kept?.[i]) ? kept[i] : null), old = hres(id);
     const ok = h("button.pri", { onclick: () => {
       const miss = pick.findIndex(p => p === null); if (miss >= 0) { toast("Trả lời đủ năm câu đã nhé."); box.children[miss].querySelector("input").focus(); return; }
       const good = pick.filter((p, i) => p === x[8][i][1]).length;
       [...box.children].forEach((el, i) => { const [, a, g] = x[8][i], t = pick[i] === a; el.classList.add(t ? "hqok" : "hqbad"); el.querySelectorAll("input").forEach(n => n.disabled = true); el.append(h("p.hqex", null, h("b", null, t ? "Đúng. " : `Chưa đúng, đáp án là ${a ? "Richtig" : "Falsch"}. `), g)); });
-      saveHear(id, good === 5 ? 3 : good > 2 ? 2 : 1);
+      keepDo("h:" + id, null); saveHear(id, good === 5 ? 3 : good > 2 ? 2 : 1);
       put(foot, h("p.hqsum", null, h("b", null, `${good}/5 câu đúng. `), good === 5 ? "Giỏi quá!" : good > 2 ? "Mở lời thoại, tìm chỗ có đáp án của câu sai." : "Nghe lại một lượt vừa nghe vừa nhìn lời thoại, rồi làm lại nhé."), h("button", { onclick: show }, "Làm lại"));
       onres?.();
     } }, "Chấm bài");
-    put(box, x[8].map(([q], i) => h("fieldset.hq", null, h("legend", { lang: "de" }, `${i + 1}. ${q}`), h("div", null, [["Richtig", 1], ["Falsch", 0]].map(([t, v]) => h("label", null, h("input", { type: "radio", name: `${id}-${i}`, value: v, onchange: () => { pick[i] = v; } }), h("span", { lang: "de" }, t)))))));
+    put(box, x[8].map(([q], i) => h("fieldset.hq", null, h("legend", { lang: "de" }, `${i + 1}. ${q}`), h("div", null, [["Richtig", 1], ["Falsch", 0]].map(([t, v]) => h("label", null, h("input", { type: "radio", name: `${id}-${i}`, value: v, checked: pick[i] === v, onchange: () => { pick[i] = v; keepDo("h:" + id, { a: pick }); } }), h("span", { lang: "de" }, t)))))));
     put(foot, ok, old ? h("p.muted.small", null, "Lần trước: " + RES.find(z => z[0] === old)[1].toLowerCase() + ".") : null);
   };
   show();
@@ -878,7 +895,7 @@ function runTask(d, k, sub) {
   if (!p || !t) return viewDay(d);
   if (!canDo(p, t)) return taskLocked(p, t);
   const need = L => L.filter(id => !S.c[id] || S.c[id][0] === 0);
-  if (k === "r") return review(due().slice(0, REV(p)), { back, title: "Ôn thẻ đến hạn", done: () => { if (d <= curDay()) done(); }, empty: "Không còn thẻ nào đến hạn." });
+  if (k === "r") return review(due().slice(0, REV(p)), { back, key: "r" + d, title: "Ôn thẻ đến hạn", done: () => { if (d <= curDay()) done(); }, empty: "Không còn thẻ nào đến hạn." });
   if ("wpv".includes(k)) return lessons(p.g[k], sub, { back, title: t.name, base: `ngay-${d}-${k}`, done });
   if (k === "s") return structures(p.s, { back, title: "Cấu trúc", done });
   if (k === "g") return docPage("k" + p.k, back, done, first(p) ? /Ngữ pháp/ : /Redemittel|bài mẫu|hội thoại mẫu|Lỗi|bài nghe/);
@@ -889,7 +906,7 @@ function runTask(d, k, sub) {
   if (k === "l") return listen(p, back, done);
   if (k === "m") return mock(d, back, done);
   const P = p.k ? [p] : D.plan.filter(x => x.k && x.d < d && (d === 30 || x.d > d - 8)), f = z => P.flatMap(x => x[z]);
-  const go = () => quiz(build(f("w"), f("p"), f("v"), f("s"), p.k ? 15 : 30), { back, title: t.name, again: go, done: (g, n) => { S.q[d] = [now(), g, n]; changed("chinh"); done(); } });
+  const go = () => quiz(build(f("w"), f("p"), f("v"), f("s"), p.k ? 15 : 30), { back, key: "q" + d, title: t.name, again: go, done: (g, n) => { S.q[d] = [now(), g, n]; changed("chinh"); done(); } });
   go();
 }
 
@@ -923,9 +940,9 @@ function moveBox() {
 }
 function drill(k) {
   const back = ["#onlai", "Ôn lại"];
-  if (k === "han") return review(due().slice(0, 80), { back, title: "Thẻ đến hạn", empty: "Không còn thẻ nào đến hạn." });
+  if (k === "han") return review(due().slice(0, 80), { back, key: "l-han", title: "Thẻ đến hạn", empty: "Không còn thẻ nào đến hạn." });
   if (k === "the") return cards((due().length ? due() : weak()).slice(0, 80), { back, title: "Lật thẻ", empty: "Không còn thẻ nào đến hạn." });
-  if (k === "yeu") return review(weak().slice(0, 40), { back, title: "Mục hay quên", empty: "Chưa có mục nào hay quên." });
+  if (k === "yeu") return review(weak().slice(0, 40), { back, key: "l-yeu", title: "Mục hay quên", empty: "Chưa có mục nào hay quên." });
   if (k === "rw") return rewrite(D.extra.rewrite.map((_, i) => i), { back });
   const star = D.words.filter(w => w[8] === 3).map(w => w[0]), pref = f => { const a = star.filter(f), b = a.filter(i => S.c[i]); return pick(b.length >= 20 ? b : a, 20); };
   const st = [...D.gra.values()], mk = {
@@ -934,7 +951,7 @@ function drill(k) {
     plural: () => pref(i => !!W(i)[11]).map(Q.plural), both: () => pick(D.vrb.map(x => x[0]), 20).map(Q.both), vperf: () => pick(D.vrb.filter(x => x[11]).map(x => x[0]), 15).map(Q.vperf), trans: () => pick(D.phr.filter(x => x[5] && canOrder(x[4])).map(x => x[0]), 15).map(Q.ptrans),
     verb: () => pick(D.vrb.map(x => x[0]), 20).map((i, n) => [Q.vgap, Q.prat, Q.perf][n % 3](i)), gram: () => pick(st.flatMap(x => x.T.map(t => [x, t])), 20).map(a => Q.sT(...a)) }[k];
   if (!mk) return viewReview();
-  const go = () => quiz(mk(), { back, title: { art: "der, die hay das", prep: "Giới từ đi kèm", verb: "Präteritum và Perfekt", gram: "Cấu trúc câu", cloze: "Điền từ vào câu", order: "Sắp xếp câu", plural: "Số nhiều", both: "Ba dạng động từ", vperf: "Đổi câu sang Perfekt", trans: "Dịch câu có cụm từ" }[k], again: go }); go();
+  const go = () => quiz(mk(), { back, key: "l-" + k, title: { art: "der, die hay das", prep: "Giới từ đi kèm", verb: "Präteritum và Perfekt", gram: "Cấu trúc câu", cloze: "Điền từ vào câu", order: "Sắp xếp câu", plural: "Số nhiều", both: "Ba dạng động từ", vperf: "Đổi câu sang Perfekt", trans: "Dịch câu có cụm từ" }[k], again: go }); go();
 }
 const F = { q: "", kind: "w", k: "", n: 40 };
 const extra = d => D.words.filter(x => x[1] === d && x[8] === 2 && !got(x[0])).map(x => x[0]);
