@@ -15,14 +15,15 @@
   // Khớp cả tên; hoặc phần cuối của tên (ví dụ "Ái Vy") nếu chỉ một người có. Chữ gõ lặp như "Phươngg" không tính.
   const one = t => plain(t).replace(/(.)\1+/g, "$1"), ends = (n, k) => n.trim().split(/\s+/).some((_, i, w) => i > 0 && one(w.slice(i).join(" ")) === k);
   const find = t => { const k = one(t || ""); if (!k) return; const x = list.find(n => one(n) === k); if (x) return x; const m = list.filter(n => ends(n, k)); return m.length === 1 ? m[0] : undefined; };
+  const goi = n => /^cô /i.test(n) ? n.replace(/^Cô/, "cô") : n.trim().split(/\s+/).pop();   // "Chào cô Thương", "Chào Nguyệt"
   const start = name => {
-    set(LAST, name); window.B1_USER = plain(name); window.B1_NAME = name; document.body.classList.remove("gate");
-    const b = el("button", "who"), av = el("i", "ava", name.trim().split(/\s+/).pop()[0].toUpperCase()); av.setAttribute("aria-hidden", "true"); b.append(av, el("span", "", name)); b.type = "button"; b.title = "Đổi người học"; b.setAttribute("aria-label", `Đang học: ${name}. Đổi người học`);
+    set(LAST, name); window.B1_USER = plain(name); window.B1_NAME = name; window.B1_GOI = goi(name); document.body.classList.remove("gate");
+    const b = el("button", "who"), av = el("i", "ava", name.trim().split(/\s+/).pop()[0].toUpperCase()); av.setAttribute("aria-hidden", "true"); b.append(av, el("span", "", goi(name).replace(/^cô/, "Cô"))); b.type = "button"; b.title = "Đổi người học"; b.setAttribute("aria-label", `Đang học: ${name}. Đổi người học`);
     b.onclick = async () => { if (confirm(`Đang học: ${name}. Đổi sang người khác? Tiến độ của ${name} vẫn được giữ.`)) { b.lastChild.textContent = "Đang lưu…"; b.disabled = true; await window.B1_FLUSH?.().catch(() => {}); set(LAST, ""); location.hash = ""; location.reload(); } };
     $(".brand").after(b); navigator.storage?.persist?.().catch(() => {});
     const s = el("script"); s.src = "app.js" + V; document.body.append(s);
   };
-  const GHE = /[?&]ghe\b/.test(location.search);   // xem thử kiểu chọn ghế, xem ghe.js
+  const GHE = /[?&]ghe\b/.test(location.search), VE = /[?&]ve\b/.test(location.search);   // ?ghe: luôn mở đoàn tàu; ?ve: dùng quầy soát vé cũ
   const saved = find(get(LAST)); if (saved && !GHE) return start(saved);
   // ===== Quầy soát vé =====
   document.body.classList.add("gate");
@@ -30,7 +31,7 @@
   const hero = el("section", "hero"), box = el("div", "in"), h1 = el("h1", "gh", "Bạn là ai?"), f = el("form", "tix gtix"), left = el("div", "tixa"), right = el("div", "tixb"), num = el("b", "", "?"), act = el("div", "gact"), rail = el("div", "rail"), run = el("div", "run");
   h1.tabIndex = -1; rail.setAttribute("aria-hidden", "true"); rail.append(run); right.append(el("span", "", "Trạm"), num, el("i", "hole"));
   const top = () => { const s = el("small", "", "Fahrkarte · " + LOP); s.lang = "de"; return s; };
-  box.append(el("p", "tag", "30 trạm ôn kiến thức B1"), h1, f, act); f.append(left, right); hero.append(box, rail); main.replaceChildren(hero);
+  box.append(el("p", "tag", "30 trạm ôn kiến thức B1"), h1, f, act); f.append(left, right); hero.append(box, rail);
   gaP.then(() => { if (!ga.tau) return; run.insertAdjacentHTML("beforeend", ga.tau); rail.insertAdjacentHTML("afterbegin", ga.canh); run.firstChild.classList.add("off"); });
   const HINT = "Gõ một hai chữ đầu của tên, rồi bấm vào tên bạn.";
   // Khớp từ đầu bất kỳ chữ nào trong tên, không cần dấu.
@@ -57,8 +58,8 @@
     })();
     return () => { on = false; };
   };
-  const goi = n => /^cô /i.test(n) ? n.replace(/^Cô/, "cô") : n.trim().split(/\s+/).pop();   // "Chào cô Thương", "Chào Nguyệt"
   const ask = () => {
+    if (!hero.isConnected) main.replaceChildren(hero);
     h1.textContent = "Bạn là ai?"; num.textContent = "?"; act.replaceChildren(); f.className = "tix gtix"; run.firstChild?.classList.add("off");
     const lab = el("label", "", "Hành khách"), inp = el("input"), who = el("div", "gwho"), msg = el("p", "gmsg", HINT);
     Object.assign(inp, { type: "text", id: "ten", autocomplete: "off", spellcheck: false, maxLength: 40, enterKeyHint: "go" }); lab.htmlFor = "ten"; msg.setAttribute("role", "status");
@@ -83,6 +84,6 @@
       setTimeout(() => { main.replaceChildren(); start(name); }, matchMedia("(prefers-reduced-motion:reduce)").matches ? 0 : 1250);
     };
   };
-  if (GHE) { const s = el("script"); s.src = "ghe.js" + V; s.onload = () => window.B1_GHE({ list, LOP, V, el, xem, goi, start, gaP, canh: () => ga.canh }); s.onerror = ask; document.body.append(s); return; }
+  if (!VE) { const s = el("script"); s.src = "ghe.js" + V; s.onload = () => window.B1_GHE({ list, LOP, V, el, xem, goi, start, gaP, canh: () => ga.canh }); s.onerror = ask; document.body.append(s); return; }
   ask();
 })();

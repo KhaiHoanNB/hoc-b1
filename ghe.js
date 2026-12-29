@@ -1,8 +1,8 @@
 "use strict";
-// Cách vào học thứ hai: chọn ghế trên tàu. Chỉ mở khi địa chỉ có ?ghe
+// Màn hình vào học: chọn chỗ trên đoàn tàu
 window.B1_GHE = ({ list, LOP, V, el, xem, goi, start, gaP, canh }) => {
   const main = document.querySelector("#main"), calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
-  { const l = el("link"); l.rel = "stylesheet"; l.href = "ghe.css" + V; document.head.append(l); }
+  { const l = el("link"); l.rel = "stylesheet"; l.href = "ghe.css" + V; l.onload = l.onerror = () => { main.replaceChildren(page); build(); }; setTimeout(() => page.isConnected || l.onload(), 4000); document.head.append(l); }
   /* ---- Hành khách: đầu thú tròn, ô 64x64. Mắt nhắm khi ngồi chờ, mở khi được chọn ---- */
   const c = (x, y, r, f) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`, e = (x, y, a, b, f) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}"/>`, two = (fn, x, ...r) => fn(x, ...r) + fn(64 - x, ...r);
   const tri = (f, k = 0) => `<path d="M${13 - k} 30L${14 - k} ${8 - k}L31 19Z" fill="${f}"/><path d="M${51 + k} 30L${50 + k} ${8 - k}L33 19Z" fill="${f}"/>`;
@@ -27,9 +27,14 @@ window.B1_GHE = ({ list, LOP, V, el, xem, goi, start, gaP, canh }) => {
   const pet = ([shirt, fn]) => `<svg viewBox="0 0 64 72" class="pet" aria-hidden="true" focusable="false"><path d="M10 72Q10 54 32 54T54 72Z" fill="${shirt}"/><path d="M25 55q7 6 14 0" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.400"/><g class="hd">${fn()}</g></svg>`;
 
   /* ---- Đoàn tàu hai tầng nhìn từ bên hông. n: số cửa sổ mỗi toa, đầu tàu trước ---- */
-  const lai = list.find(n => /^cô /i.test(n)), ppl = list.filter(n => n !== lai), all = [];
+  // Trên tàu chỉ ghi tên gọi; trùng tên thì ghi đủ họ tên. Hai người trong CAP ngồi cạnh nhau, ngay sau lái tàu, tầng dưới.
+  const key = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, ""), CAP = ["hoan", "buithiminhnguyet"];
+  const PET = ["hoan", "buithiminhnguyet", "camly", "ducthang", "hong", "hongnhung", "minhvu", "nguyenhoangminh", "phuonggthao", "thanhtinh", "nguyenngocaivy", "", "phamthuong"];
+  const lai = list.find(n => /^cô /i.test(n)), ppl = list.filter(n => n !== lai), all = [], last = n => n.trim().split(/\s+/).pop();
+  const ten = n => n === lai ? n : ppl.filter(x => last(x) === last(n)).length > 1 ? n : last(n), thu = n => { const i = PET.indexOf(key(n)); return Z[i >= 0 ? i : 11]; };
+  const xep = n => { const doi = CAP.map(k => ppl.find(p => key(p) === k)).filter(Boolean), con = ppl.filter(p => !doi.includes(p)); con.splice(Math.min(con.length, n - doi.length), 0, ...doi); return con; };
   const page = el("section", "ga2"), head = el("div", "g2h"), h1 = el("h1", "", "Tìm chỗ của bạn"), way = el("div", "way"), sheet = el("div", "sheet"), hide = x => (x.setAttribute("aria-hidden", "true"), x), draw = (cls, html) => { const d = hide(el("div", cls)); d.innerHTML = html; return d; };
-  h1.tabIndex = -1; head.append(el("p", "tag", `Tàu ${LOP} · 30 trạm ôn kiến thức B1`), h1); sheet.hidden = true; page.append(head, way, sheet); main.replaceChildren(page);
+  h1.tabIndex = -1; head.append(el("p", "tag", `Tàu ${LOP} · 30 trạm ôn kiến thức B1`), h1); sheet.hidden = true; page.append(head, way, sheet);
   const wheel = x => `<g transform="translate(${x} 27)"><circle r="17" fill="#1b2423"/><circle r="13.500" fill="#8b9a97"/><g class="sp"><circle r="10" fill="#5c6a67"/><path d="M0-10V10M-10 0H10M-7-7L7 7M7-7L-7 7" stroke="#8b9a97" stroke-width="2.200"/></g><circle r="3.500" fill="#dfe6e3"/></g>`;
   const bogie = `<svg viewBox="0 0 122 46" focusable="false"><path d="M6 4H116L108 24H92L84 14H38L30 24H14Z" fill="#26302f"/>${wheel(28)}${wheel(94)}<path d="M50 16h22v9H50Z" fill="#3b4846"/></svg>`;
   const panto = `<svg viewBox="0 0 96 46" focusable="false"><path d="M14 4H82" stroke="#cfd8d5" stroke-width="4" stroke-linecap="round"/><path d="M48 5L72 24L40 41M48 5L30 20" fill="none" stroke="#9fb0ac" stroke-width="3" stroke-linejoin="round"/><path d="M20 41h56v5H20Z" fill="#44524f"/><path d="M28 34h7v8h-7ZM62 34h7v8h-7Z" fill="#a4553c"/></svg>`;
@@ -39,19 +44,19 @@ window.B1_GHE = ({ list, LOP, V, el, xem, goi, start, gaP, canh }) => {
 <path d="M0 240H168V270H0Z" fill="#2b3432"/><path d="M0 236H168V241H0Z" fill="#d99f00"/><path d="M126 190L163 180Q167 196 168 214H131Q122 204 126 190Z" fill="#1b2423"/><path d="M139 192L162 186L165 202L142 205Z" fill="#fffbe0"/><path d="M140 246H170V260H140Z" fill="#141b1a"/></svg>`;
   const ledB = t => `<span class="led">${t}</span>`;
   const seat = (name, where, who, cls = "") => {
-    const b = el("button", "seat " + cls); b.type = "button"; b.innerHTML = `<span class="pane">${pet(who)}</span>`; b.append(el("b", "", name)); b.setAttribute("aria-label", `${name}, ${where}`); b.setAttribute("aria-pressed", "false");
+    const b = el("button", "seat " + cls); b.type = "button"; b.innerHTML = `<span class="pane">${pet(who)}</span>`; b.append(el("b", "", ten(name))); b.setAttribute("aria-label", `${ten(name)}, ${where}`); b.setAttribute("aria-pressed", "false");
     b.style.setProperty("--i", all.length); b.onclick = () => choose(b, name, where, who); all.push(b); return b;
   };
   let mode = "";
   function build() {
     const w = innerWidth, m = w >= 1080 ? "dai" : w >= 660 ? "hai" : "nho"; if (m === mode || page.classList.contains("chay")) return; mode = m; clear(); all.length = 0; way.className = "way " + m; way.replaceChildren();
-    const size = m === "nho" ? [4, 6] : [6, 8], cars = [size[0]]; while (cars.reduce((a, b) => a + b) < ppl.length) cars.push(size[1]);
+    const size = m === "nho" ? [4, 8] : [6, 6], cho = xep(size[0]), cars = [size[0]]; while (cars.reduce((a, b) => a + b) < ppl.length) cars.push(size[1]);
     let k = 0;
     cars.forEach((n, t) => {
       const track = m === "dai" && t ? way.firstChild : el("div", "track"), car = el("div", "car" + (t ? "" : " loco")), body = el("div", "body"), decks = el("div", "decks"); decks.style.setProperty("--n", n / 2); if (!track.parentNode) way.append(track);
-      for (let i = 0; i < n; i++, k++) decks.append(ppl[k] ? seat(ppl[k], `toa ${t + 1}, tầng ${i < n / 2 ? "trên" : "dưới"}`, Z[k % Z.length]) : hide(Object.assign(el("div", "seat none"), { innerHTML: '<span class="pane"></span>' })));
+      for (let i = 0; i < n; i++, k++) decks.append(cho[k] ? seat(cho[k], `toa ${t + 1}, tầng ${i < n / 2 ? "trên" : "dưới"}`, thu(cho[k])) : hide(Object.assign(el("div", "seat none"), { innerHTML: '<span class="pane"></span>' })));
       const door = draw("door", `<i></i><i></i>`); body.append(decks, door);
-      if (!t) { const cab = el("div", "cab"); cab.append(draw("cabs", cabin), draw("beam", ""), draw("dest", ledB("B1"))); if (lai) cab.append(seat(lai, "buồng lái", DRIVER, "drv")); else cab.append(draw("seat drv", `<span class="pane">${pet(DRIVER)}</span>`)); body.append(cab); }
+      if (!t) { const cab = el("div", "cab"); cab.append(draw("cabs", cabin), draw("beam", ""), draw("dest", ledB("B1"))); if (lai) cab.append(seat(lai, "lái tàu", DRIVER, "drv")); else cab.append(draw("seat drv", `<span class="pane">${pet(DRIVER)}</span>`)); body.append(cab); }
       car.append(draw("roof", t === cars.length - 1 || m !== "dai" ? panto : ""), body, draw("skirt", `<span>${LOP}</span>`), draw("bog b1", bogie), draw("bog b2", bogie)); track.append(car);
     });
     gaP.then(() => way.querySelectorAll(".track").forEach(t => { if (canh() && !t.querySelector(".sky")) t.insertAdjacentHTML("afterbegin", canh()); }));
@@ -64,7 +69,7 @@ window.B1_GHE = ({ list, LOP, V, el, xem, goi, start, gaP, canh }) => {
     if (page.classList.contains("chay")) return; if (b.classList.contains("pick")) return clear(true);
     clear(); b.classList.add("pick"); b.setAttribute("aria-pressed", "true"); page.classList.add("chon"); h1.textContent = `Chào ${goi(name)}!`;
     const info = el("div", "si"), at = el("p", "", "Đang xem đã học tới trạm nào…"), num = el("div", "sn"), go = el("button", "go", "Khởi hành"), no2 = el("button", "", "Đổi chỗ"), av = el("div", "sa"), d = el("b", "", "…"); at.setAttribute("role", "status");
-    av.innerHTML = pet(who); info.append(el("small", "", no[0].toUpperCase() + no.slice(1)), el("b", "", name), at); num.append(el("span", "", "Trạm"), d); go.type = no2.type = "button"; const act = el("div", "sb"); act.append(go, no2);
+    av.innerHTML = pet(who); info.append(el("small", "", no[0].toUpperCase() + no.slice(1)), el("b", "", ten(name)), at); num.append(el("span", "", "Trạm"), d); go.type = no2.type = "button"; const act = el("div", "sb"); act.append(go, no2);
     sheet.replaceChildren(av, info, num, act); sheet.hidden = false; go.focus({ preventScroll: true });
     if (!calm) b.scrollIntoView({ block: "center", behavior: "smooth" });
     stop = xem(name, (n, t) => { d.textContent = n; at.textContent = t; });
@@ -75,5 +80,4 @@ window.B1_GHE = ({ list, LOP, V, el, xem, goi, start, gaP, canh }) => {
     if (ev.key === "Escape" && !sheet.hidden && !page.classList.contains("chay")) return clear(true);
     const i = all.indexOf(document.activeElement), k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[ev.key]; if (i >= 0 && k) { ev.preventDefault(); all[(i + k + all.length) % all.length].focus(); }
   });
-  build();
 };
