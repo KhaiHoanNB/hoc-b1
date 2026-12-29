@@ -276,15 +276,13 @@ function viewTicket(d, fresh) {
   const run = h("div.run", { style: "--x:.5" }, tr), hero = h("section.hero.arr", { "data-k": p.k || 0 }, h("div.in", null,
     h("a.back", { href: "#lotrinh" }, "← Lộ trình"),
     h("div.sign", null, h("span", null, `Trạm ${d}`), h("h1", { tabindex: -1 }, d === 30 ? "Tới đích B1!" : fresh ? "Tới trạm rồi!" : p.r || KAP[p.k])),
-    h("p.lead", null, d === 30 ? "Bạn đã đi hết 30 trạm. Chúc bạn thi thật tốt!" : fresh ? "Giỏi lắm! Vé của trạm này đã vào bộ sưu tập." : "Bạn đã xong trạm này."),
+    h("p.lead", null, d === 30 ? "Bạn đã đi hết 30 trạm. Chúc bạn thi thật tốt!" : fresh ? "Giỏi lắm! Đây là vé của trạm này." : "Bạn đã xong trạm này."),
     h("div.stats", null, ids.length > 0 && stat(known, "mục đã nhớ"), q && stat(`${q[1]}/${q[2]}`, "câu kiểm tra đúng"), stat(D.plan.filter(x => ratio(x) === 1).length + "/30", "trạm đã xong"))),
     h("div.rail", { "aria-hidden": true }, SC(p.k || 0), run));
-  main.replaceChildren(hero, h("div.tixw", null, ticket(d, fresh), h("div.row", null, d < 30 && h("a.btn.pri", { href: "#ngay-" + (d + 1) }, isDone(d + 1, "q") ? `Trạm ${d + 1}` : `Đi tiếp tới trạm ${d + 1}`), h("a.btn", { href: "#lotrinh" }, "Xem bộ vé"), h("a.btn", { href: "#ngay-" + d }, "Mở lại trạm này"))));
+  main.replaceChildren(hero, h("div.tixw", null, ticket(d, fresh), h("div.row", null, d < 30 && h("a.btn.pri", { href: "#ngay-" + (d + 1) }, isDone(d + 1, "q") ? `Trạm ${d + 1}` : `Đi tiếp tới trạm ${d + 1}`), h("a.btn", { href: "#lotrinh" }, "Xem lộ trình"), h("a.btn", { href: "#ngay-" + d }, "Mở lại trạm này"))));
   requestAnimationFrame(() => requestAnimationFrame(() => tr.classList.remove("off")));
   if (fresh) setTimeout(() => hero.isConnected && confetti(hero), 900);
 }
-const ticketBook = () => { const n = D.plan.filter(p => ratio(p) === 1).length; return h("section.book", null, h("h2", null, `Bộ vé của bạn: ${n}/30`), h("p.muted", null, n ? "Bấm vào vé để xem lại." : "Xong mỗi trạm, bạn nhận một tấm vé có đóng dấu."),
-  h("ul", null, D.plan.map(p => { const ok = ratio(p) === 1; return h("li", null, ok ? h("a.mtix", { href: "#ve-" + p.d, "data-k": p.k || 0, "aria-label": `Vé trạm ${p.d}: ${p.r || KAP[p.k]}` }, SC(p.k || 0), h("b", null, String(p.d)), h("span", null, dmy(doneAt(p.d)).slice(0, 5))) : h("div.mtix.none", null, h("b", null, String(p.d)))); }))); };
 let lastX = 0;                                  // tàu chạy tiếp từ chỗ cũ
 function viewDay(d, home) {
   const p = D.plan[d - 1], T = tasksOf(p), left = T.filter(t => !t.extra && !isDone(d, t.k)), mins = left.reduce((a, t) => a + t.min, 0), pr = ratio(p);
@@ -351,7 +349,7 @@ function viewPlan() {
       h("p.lead", null, done === 30 ? "Tàu đã tới đích. Chúc bạn thi tốt!" : `Tàu đang ở trạm ${cur}. Xong trạm này mới mở trạm sau.`),
       done < 30 && h("a.btn.go", { href: "#ngay-" + cur }, `Học tiếp trạm ${cur}`)), line),
     journey(cur),
-    h("div.weeks", null, WEEKS.map((_, i) => h("section", null, h("h2", null, `Chặng ${i + 1}`), weekLine(i, cur)))), ticketBook());
+    h("div.weeks", null, WEEKS.map((_, i) => h("section", null, h("h2", null, `Chặng ${i + 1}`), weekLine(i, cur)))));
   requestAnimationFrame(() => requestAnimationFrame(() => { tr.classList.remove("off"); line.querySelector(".run").style.setProperty("--x", pr); }));
 }
 
