@@ -24,7 +24,7 @@ const now = () => Date.now();
 const today = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
 const shuf = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const pick = (a, n) => shuf(a).slice(0, n);
-let toastT; const toast = m => { const t = $("#toast"); t.textContent = m; t.className = "on"; clearTimeout(toastT); toastT = setTimeout(() => t.className = "", 2600); };
+let toastT; const toast = (m, ms = 2600) => { const t = $("#toast"); t.textContent = m; t.className = "on"; clearTimeout(toastT); toastT = setTimeout(() => t.className = "", ms); };
 
 /* ---------- Tiến độ ----------
 c: thẻ [mức, ngày ôn, số lần sai, số lần ôn, lúc ôn]   t: việc trong ngày, >0 xong, <0 bỏ dấu
@@ -131,8 +131,27 @@ const weak = () => Object.keys(S.c).filter(k => IDX.has(k) && S.c[k][2] >= 1 && 
 
 /* ---------- Đọc tiếng Đức ---------- */
 let tts = null, deVoice = null, reading = 0;
+// Giọng Đức tự nhiên nhất đang có; bỏ qua các giọng đùa của iPhone
+const pickVoice = () => { const L = (window.speechSynthesis?.getVoices() || []).filter(v => /^de\b/i.test(v.lang.replace("_", "-"))), hay = v => (/de.DE/i.test(v.lang) ? 4 : 0) + (/eddy|flo\b|grandma|grandpa|reed|rocko|sandy|shelley|oma|opa/i.test(v.name) ? 0 : 8) + (/anna|helena|martin|petra|premium|enhanced|erweitert|google/i.test(v.name) ? 2 : 0) + (v.default ? 1 : 0); return L.sort((a, b) => hay(b) - hay(a))[0] || null; };
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let queue = [], watch = 0;
+// iPhone: báo là trang phát tiếng (để bớt bị nút im lặng chặn); chỉ hủy khi đang đọc dở, vì hủy xong đọc ngay thì máy hay nuốt mất câu
+function sayLocal(L, rate) {
+  const syn = window.speechSynthesis; if (!syn || !window.SpeechSynthesisUtterance) return toast("Trình duyệt này không đọc được tiếng Đức. Thử mở bằng Safari hoặc Chrome.");
+  const mine = ++reading, v = pickVoice(); if (!v && syn.getVoices().length) return toast("Máy này chưa có giọng đọc tiếng Đức. Thêm giọng Đức trong phần cài đặt của máy nhé.");
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+  clearTimeout(watch); let heard = false; const free = () => { try { if (navigator.audioSession) navigator.audioSession.type = "auto"; } catch {} };
+  const go = () => {
+    if (mine !== reading) return;
+    queue = L.map((t, i) => { const u = new SpeechSynthesisUtterance(t); if (v) u.voice = v; u.lang = v?.lang.replace("_", "-") || "de-DE"; u.rate = rate; u.volume = 1; u.onstart = () => { heard = true; }; u.onend = () => { heard = true; if (i === L.length - 1 && mine === reading) free(); }; return u; });   // giữ lại trong queue để máy không dọn mất giữa chừng
+    queue.forEach(u => syn.speak(u)); if (syn.paused) syn.resume();
+    watch = setTimeout(() => { if (mine !== reading || heard) return; syn.cancel(); free(); toast("Máy chưa đọc được. Bấm nghe lại lần nữa nhé."); }, 4000);
+  };
+  if (syn.speaking || syn.pending) { syn.cancel(); setTimeout(go, 150); } else go();
+  if (IOS) try { if (!localStorage.getItem("b1-nhac-tieng")) { localStorage.setItem("b1-nhac-tieng", "1"); toast("Không nghe thấy? Tắt chế độ im lặng của iPhone và tăng âm lượng.", 6500); } } catch {}
+}
 async function initVoice() {
-  const look = () => { deVoice = window.speechSynthesis?.getVoices().find(v => v.lang.startsWith("de")) || null; if (deVoice) document.body.dataset.voice = 1; };
+  const look = () => { deVoice = pickVoice(); if (deVoice) document.body.dataset.voice = 1; };
   try { look(); window.speechSynthesis?.addEventListener?.("voiceschanged", look); } catch {}
   try { tts = await window.claude?.use?.("tts") || null; } catch {}
   if (tts) document.body.dataset.voice = 1;
@@ -147,11 +166,9 @@ async function speak(x, rate = .9) {
     try { for (const g of G) { if (mine !== reading) return; await tts.speak(g); } return; }
     catch (e) { if (mine !== reading) return; if (e?.code === "rate_limited") return toast("Chờ một chút rồi bấm nghe lại."); if (e?.code !== "not_granted") return; tts = null; }
   }
-  if (!deVoice) return toast("Máy này chưa có giọng đọc tiếng Đức.");
-  speechSynthesis.cancel();
-  for (const t of L) { const u = new SpeechSynthesisUtterance(t); u.voice = deVoice; u.lang = "de-DE"; u.rate = rate; speechSynthesis.speak(u); }
+  sayLocal(L, rate);
 }
-function hush() { reading++; try { tts?.stop(); speechSynthesis.cancel(); } catch {} }
+function hush() { reading++; clearTimeout(watch); try { tts?.stop(); if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch {} }
 const say = (t, label = "Nghe") => h("button.say", { type: "button", "aria-label": Array.isArray(t) ? label : "Nghe: " + t.slice(0, 60), onclick: e => { e.stopPropagation(); speak(t); } }, label);
 
 /* ---------- Hình vẽ: ga tàu, biểu tượng ---------- */
