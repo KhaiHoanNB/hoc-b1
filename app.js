@@ -287,14 +287,14 @@ function viewDay(d, home) {
   const tr = h("div.rail", { "aria-hidden": true }, SC(p.k || 0), h("div.run", { style: `--x:${lastX}` }, train())), week = Math.min(3, Math.floor((d - 1) / 7));
   main.replaceChildren(
     h("section.hero", null, h("div.in", null,
-      home ? h("p.tag", null, "30 trạm ôn thi B1") : h("a.back", { href: "#lotrinh" }, "← Lộ trình"),
+      home ? h("p.tag", null, "30 trạm ôn kiến thức B1") : h("a.back", { href: "#lotrinh" }, "← Lộ trình"),
       h("div.sign", null, h("span", null, `Trạm ${d}`), h("h1", { tabindex: -1, lang: p.r ? null : "de" }, p.r || KAP[p.k])),
       home && window.B1_NAME && h("p.hi", null, `Chào ${window.B1_NAME}!`),
       h("p.lead", null, left.length ? `Còn ${left.length} việc, khoảng ${mins} phút.` : "Bạn đã xong trạm này."),
       h("div.row", null, left.length ? h("a.btn.go", { href: `#ngay-${d}-${left[0].k}` }, (left.length === core(p).length ? "Bắt đầu: " : "Học tiếp: ") + left[0].name) : d < 30 && h("a.btn.go", { href: "#ngay-" + (d + 1) }, `Tới trạm ${d + 1}`), !left.length && h("a.btn.ghost", { href: "#ve-" + d }, "Xem vé")),
       h("div.stats", null, stat(`${T.filter(t => !t.extra).length - left.length}/${T.filter(t => !t.extra).length}`, "việc đã xong"), stat(known, "mục đã nhớ", "#onlai"), stat(p.d > 1 && isDone(d, "r") ? 0 : Math.min(due().length, REV(p)), "thẻ cần ôn", "#on-han"))), tr),
     h("div.cols", null,
-      h("section", null, h("h2", null, "Việc ở trạm này"), left.length > 0 && h("p.muted.small", { style: "margin-bottom:10px" }, "Làm lần lượt từ trên xuống. Xong mục này thì mục sau mở."), h("ul.tasks.stops", null, T.filter(t => !t.extra).map(li)), home && [h("p.muted.small", { id: "sync", style: "margin-top:16px" }, SYNC[syncState]), OUTSIDE && h("p.small", null, h("a", { href: "#onlai" }, "Lưu tiến độ ra file, chuyển sang máy khác"))]),
+      h("section", null, h("h2", null, "Việc ở trạm này"), left.length > 0 && h("p.muted.small", { style: "margin-bottom:10px" }, "Làm lần lượt từ trên xuống. Xong mục này thì mục sau mở."), h("ul.tasks.stops", null, T.filter(t => !t.extra).map(li)), home && [h("p.muted.small", { id: "sync", style: "margin-top:16px" }, SYNC[syncState]), OUTSIDE && !SHEET && h("p.small", null, h("a", { href: "#onlai" }, "Lưu tiến độ ra file, chuyển sang máy khác"))]),
       h("aside", null, T.some(t => t.extra) && [h("h2", null, "Làm thêm nếu còn giờ"), h("ul.tasks", null, T.filter(t => t.extra).map(li))], h("h2", null, `Chặng ${week + 1}`), weekLine(week, d))));
   main.querySelectorAll(".in").forEach(n => [...n.childNodes].forEach(c => { if (c.nodeType === 3) c.remove(); }));
   requestAnimationFrame(() => requestAnimationFrame(() => { lastX = pr; tr.lastChild.style.setProperty("--x", pr); }));
@@ -837,7 +837,7 @@ function viewReview() {
     h("h2", null, "Học thêm ngoài lộ trình"), h("ul.tiles", null, it("#them-0", "Danh từ nền A1–B1", "462 từ, chia nhóm theo chủ đề"), it("#them-p", "Cụm từ ít gặp hơn", "96 cụm, chia nhóm theo loại"), it("#nghe", "Tất cả bài nghe", `${D.hear.size} bài: Slow German và đề dạng thi`), it("#bai-dd", "der, die, das theo đuôi", "Bảng quy tắc và cách học"), it("#bai-gt", "Giới từ và các cách", "Dativ, Akkusativ, Genitiv, hai cách"), it("#bai-mc", "Mẫu câu nói và viết", "Dùng cho cả ba phần nói và email")),
     again.length > 0 && [h("h2", null, "Bài nghe cần nghe lại"), h("ul.gro", null, again.map(hearLink))],
     D.extra.errors && [h("h2", null, "Lỗi bạn hay mắc"), h("div.card", null, h("ul.lines", null, D.extra.errors.map(([x, y, z]) => h("li", null, h("p", { lang: "de" }, h("s.muted", null, x), " → ", h("span.de", null, y)), h("p.vi", null, z)))))],
-    h("h2", null, "Tiến độ"), moveBox());
+    !SHEET && syncState === "local" && [h("h2", null, "Tiến độ"), moveBox()]);   // đã lưu vào tài khoản thì không cần chuyển tay
 }
 // Chuyển tiến độ sang máy khác hoặc trang khác
 const OUTSIDE = !window.claude;                 // bản đặt ngoài Claude mới cho tải file
