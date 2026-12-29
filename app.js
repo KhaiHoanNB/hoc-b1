@@ -115,7 +115,7 @@ function grade(id, g) {                    // 0 quên, 1 nhớ, 2 biết từ tr
   changed(shardOf(id));
 }
 const isDone = (d, k) => (S.t[d + "_" + k] || 0) > 0;
-function setDone(d, k, v = true) { if (!d) return; if (v) touch(); if (isDone(d, k) !== v) { S.t[d + "_" + k] = v ? now() : -now(); changed("chinh"); } }
+function setDone(d, k, v = true) { if (!d) return; if (v) touch(); if (isDone(d, k) !== v) { const p = D.plan[d - 1], cu = ratio(p); S.t[d + "_" + k] = v ? now() : -now(); if (cu < 1 && ratio(p) === 1) arrived = d; changed("chinh"); } }
 // Thẻ quá hạn lâu so với khoảng chờ của nó được hỏi trước, để thẻ cũ không bị thẻ mới lấn hết chỗ
 const late = k => (today() - S.c[k][1] + 1) / (STEP[S.c[k][0]] || 1), due = () => Object.keys(S.c).filter(k => IDX.has(k) && S.c[k][1] <= today()).sort((a, b) => late(b) - late(a) || S.c[b][2] - S.c[a][2]);
 const REV = p => p.k ? 100 : 200;               // số thẻ ôn mỗi ngày học, mỗi trạm ôn
@@ -220,6 +220,63 @@ function viewLocked(d) {
   page(["#lotrinh", "Lộ trình"], `Trạm ${d} chưa mở`, h("section.card.locked", null, h("span.lvi", null, svg("0 0 24 24", LOCK, "ic")), h("div", null, h("h3", null, d === c + 1 ? `Xong trạm ${c} là mở được trạm ${d}` : `Bạn đang ở trạm ${c}, học lần lượt tới trạm ${d} nhé`), h("p.muted", null, `Trạm ${c} còn ${left.length} việc:`), h("ul.lines", null, left.map(t => h("li", null, t.name))))),
     h("div.row", null, h("a.btn.pri", { href: "#ngay-" + c }, `Học tiếp trạm ${c}`), h("a.btn", { href: "#lotrinh" }, "Xem lộ trình")));
 }
+
+/* ---------- Cảnh nền từng Kapitel: bóng trắng mờ, ô 1020x130 lặp ba lần ---------- */
+const SC = (() => {
+  const box = (x, w, y) => `<path d="M${x} 130V${130 - y}h${w}V130Z"/>`, gab = (x, w, y, t = 18) => `<path d="M${x} 130V${130 - y}l${w / 2}-${t} ${w / 2} ${t}V130Z"/>`;
+  const hill = (x, w, y) => `<path d="M${x} 130Q${x + w / 2} ${130 - 2 * y} ${x + w} 130Z"/>`, peak = (x, w, y) => `<path d="M${x} 130L${x + w * .42} ${130 - y}l${w * .1} 12 ${w * .08}-8L${x + w} 130Z"/>`;
+  const dot = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`, tree = (x, y = 40) => `<path d="M${x - 2} 130v-${y * .45}h4v${y * .45}Z"/><ellipse cx="${x}" cy="${130 - y * .68}" rx="${y * .27}" ry="${y * .36}"/>`, fir = (x, y = 46) => `<path d="M${x} ${130 - y}l${y * .3} ${y * .86}h-${y * .22}v${y * .14}h-${y * .16}v-${y * .14}h-${y * .22}Z"/>`;
+  const mill = (x, y) => `<path d="M${x - 2} 130l1-${y}h2l1 ${y}Z"/>` + [10, 130, 250].map(a => `<path d="M${x} ${130 - y}l-3-8 3-${y * .4} 3 ${y * .4}Z" transform="rotate(${a} ${x} ${130 - y})"/>`).join("") + dot(x, 130 - y, 3);
+  const temple = (x, w, y) => `<path d="M${x} ${130 - y}l${w / 2}-22 ${w / 2} 22v7h-${w}Z"/>` + [0, 1, 2, 3, 4].map(k => `<path d="M${x + 6 + k * (w - 20) / 4} ${139 - y}h8V124h-8Z"/>`).join("") + `<path d="M${x - 4} 123h${w + 8}v7h-${w + 8}Z"/>`;
+  const man = (x, y = 34) => dot(x, 130 - y, 5) + `<path d="M${x - 6} 130v-${y - 13}q0-7 6-7t6 7v${y - 13}Z"/>`, heart = (x, y, k = 1) => `<path transform="translate(${x} ${y}) scale(${k})" d="M0 6C-14-6-6-16 0-8 6-16 14-6 0 6Z"/>`;
+  const S = {
+    0: () => box(0, 40, 46) + box(78, 52, 38) + gab(44, 30, 60, 14) + box(134, 26, 84) + gab(212, 60, 30) + box(276, 28, 66) + box(308, 48, 48) + gab(398, 56, 34) + box(360, 34, 78) + box(492, 46, 90) + gab(542, 54, 38) + box(600, 28, 72) + box(686, 32, 64) + gab(722, 58, 32) + box(784, 30, 82) + box(818, 46, 52) + gab(904, 52, 38) + box(868, 32, 68) + box(960, 40, 58) + '<path d="M184 130V22h4v108Z"/>' + dot(186, 42, 8) + '<path d="M650 130V60l10-34 10 34v70Z"/>',
+    1: () => peak(0, 210, 96) + peak(150, 190, 70) + fir(300) + fir(322, 34) + gab(352, 60, 28) + dot(505, 48, 17) + '<path d="M560 122h70l-9 8h-52Z"/><path d="M594 118V66l26 52Zm-4 0V76l-18 42Z"/><path d="M690 126h44l-6 4h-32Z"/><path d="M711 122V92l15 30Z"/><path d="M800 130l5-72h12l5 72Z"/><path d="M801 56h20l-10-14Z"/>' + peak(850, 170, 62),
+    2: () => '<path d="M30 130V54q0-6 6-6h34q6 0 6 6v76Z"/><path d="M110 130V72q0-5 5-5h50q5 0 5 5v58Z"/><path d="M205 130v-6h26V60l-22-12 3-5 27 15v66h26v6Z"/><path d="M300 130V86h96v44Zm-10-50h116v5H290Z"/>' + dot(470, 86, 24) + [0, 45, 90, 135].map(a => `<path d="M465 56h10v60h-10Z" transform="rotate(${a} 470 86)"/>`).join("") + dot(530, 106, 15) + [0, 45, 90, 135].map(a => `<path d="M526 87h8v38h-8Z" transform="rotate(${a} 530 106)"/>`).join("") + '<path d="M590 130V60q0-6 6-6h72q6 0 6 6v70Z"/><path d="M720 122q0-18 34-18t34 18v8h-68Z"/><path d="M830 130V44h8l22 26v60Z"/><path d="M900 130V78h20V62h30v16h20v52Z"/>',
+    3: () => gab(0, 54, 34) + gab(62, 48, 26) + '<path d="M125 130V60l14-30 14 30v70Z"/>' + gab(168, 56, 32) + tree(246) + gab(276, 50, 44) + box(342, 44, 58) + box(394, 40, 70) + gab(446, 38, 66, 12) + box(500, 44, 84) + box(552, 34, 96) + '<path d="M604 130V26l36 18v86Z"/>' + box(652, 40, 88) + '<path d="M708 130V40q22-24 44 0v90Z"/>' + box(768, 34, 102) + tree(830) + gab(860, 50, 30) + gab(920, 54, 38) + tree(1000, 34),
+    4: () => box(0, 46, 88) + box(54, 38, 62) + box(100, 50, 104) + box(162, 60, 46) + '<path d="M240 130V86l26-16v16l26-16v16l26-16v60Z"/><path d="M328 130l4-74h12l4 74Z"/>' + box(372, 42, 92) + box(422, 56, 58) + '<path d="M520 130V24h6v106Zm-34-104h110v5H486Zm82 5h3v26h-3Z"/><path d="M558 57h22v12h-22Z"/>' + box(604, 48, 76) + box(660, 36, 98) + box(706, 62, 50) + '<path d="M790 130V84l24-14v14l24-14v60Z"/>' + box(856, 40, 86) + box(904, 50, 64) + box(964, 40, 100),
+    5: () => hill(-60, 330, 26) + mill(60, 88) + mill(140, 66) + tree(210, 44) + tree(236, 34) + hill(230, 330, 20) + mill(330, 92) + gab(400, 52, 26) + tree(480, 48) + mill(560, 72) + hill(540, 340, 26) + tree(640, 40) + tree(668, 50) + mill(740, 90) + gab(800, 46, 30) + mill(890, 70) + tree(950, 44) + hill(860, 200, 18),
+    6: () => '<path d="M0 130V60q24-46 48 0v70Z"/>' + box(60, 26, 92) + dot(73, 34, 12) + '<path d="M104 130V74q44-34 88 0v56Z"/><path d="M222 130l10-24V56q0-22 12-34 12 12 12 34v50l10 24Z"/>' + dot(330, 46, 20) + '<path d="M372 130l12-86h10l12 86Z"/><ellipse cx="389" cy="52" rx="30" ry="6"/>' + box(430, 30, 78) + '<path d="M476 130V50q18-30 36 0v80Z"/><path d="M540 130V88q60-46 120 0v42Z"/><path d="M690 130l10-100h8l10 100Z"/><ellipse cx="704" cy="42" rx="24" ry="5"/>' + box(740, 34, 88) + '<path d="M790 130V66q26-44 52 0v64Z"/>' + dot(890, 40, 9) + box(910, 28, 70) + '<path d="M950 130V84q30-26 60 0v46Z"/>',
+    7: () => gab(0, 62, 36) + heart(31, 60, .9) + tree(90, 50) + man(130) + man(150, 30) + '<path d="M180 118h60v4h-6v8h-4v-8h-40v8h-4v-8h-6Zm0-14h60v4h-60Z"/>' + tree(270, 58) + gab(300, 70, 40) + heart(400, 56, 1.3) + gab(430, 54, 30) + man(510) + man(530) + man(550, 26) + tree(590, 52) + gab(620, 66, 44) + heart(720, 66) + man(716, 34) + man(738, 32) + tree(780, 46) + gab(810, 58, 34) + tree(895, 56) + gab(925, 70, 38),
+    8: () => hill(-40, 300, 20) + tree(40, 56) + tree(74, 42) + man(120, 36) + '<path d="M170 130V60h110v70Zm44-86h22v14h-22Z"/><path d="M300 104h28V92h12v12h28v12h-28v14h-12v-14h-28Z"/>' + tree(400, 52) + heart(470, 66, 1.8) + '<path d="M500 78h22l8-20 12 40 9-28 6 8h40v4h-44l-3-5-9 30-12-38-5 13h-24Z"/>' + tree(640, 48) + hill(620, 320, 24) + man(720, 38) + man(748, 36) + box(790, 90, 54) + '<path d="M826 54h18v18h-18Z"/>' + tree(910, 58) + tree(944, 44) + tree(980, 50),
+    9: () => temple(10, 130, 62) + '<path d="M180 130l24-80h5l24 80h-6l-7-24h-27l-7 24Zm4-72h46v36h-46Z"/>' + tree(270, 44) + '<path d="M300 130V70q60-60 120 0v60Z"/>' + dot(480, 116, 12) + '<path d="M489 116V60l34-8v46h-4V66l-26 6v44Z"/>' + dot(512, 100, 9) + temple(560, 110, 54) + '<path d="M710 130V44h64v86Zm-10 0v-6h84v6Z"/><path d="M820 80q0-24 24-24t24 24q0 30-24 38-24-8-24-38Z"/>' + '<path d="M900 130V78q50-40 100 0v52Z"/>',
+    10: () => temple(0, 120, 56) + '<path d="M150 130V34h3v96Zm3-94h30l-7 9 7 9h-30Z"/>' + [210, 236, 262, 288, 314].map((x, k) => man(x, 32 + k % 2 * 6)).join("") + '<path d="M216 108h92v4h-92Z"/>' + gab(350, 60, 40) + '<path d="M430 130V58l20-34 20 34v72Z"/>' + gab(490, 70, 34) + tree(590, 50) + '<path d="M620 130V40h3v90Zm3-88h30l-7 9 7 9h-30Z"/>' + [680, 706, 732, 758].map((x, k) => man(x, 38 - k % 2 * 6)).join("") + '<path d="M686 106h66v4h-66Z"/>' + box(790, 80, 58) + tree(900, 46) + gab(930, 66, 40),
+    11: () => hill(-50, 260, 18) + tree(30, 46) + gab(70, 44, 26) + '<path d="M130 130V74l10-34 10 34v56Z"/>' + gab(158, 48, 28) + tree(230, 40) + '<path d="M262 112Q330 60 398 112h10v8H252v-8Zm16 4q52-38 104 0Z"/><path d="M430 118q14-7 28 0t28 0 28 0 28 0v4q-14 7-28 0t-28 0-28 0-28 0Z"/>' + box(570, 40, 74) + box(618, 34, 96) + box(660, 48, 58) + '<path d="M724 130V22h4v108Z"/>' + dot(726, 42, 8) + box(746, 40, 84) + box(794, 34, 66) + tree(856, 40) + gab(884, 50, 28) + tree(960, 50) + hill(860, 200, 16),
+    12: () => temple(0, 140, 60) + [0, 1, 2, 3, 4].map(k => `<ellipse cx="190" cy="${124 - k * 10}" rx="24" ry="6"/>`).join("") + [0, 1, 2].map(k => `<ellipse cx="244" cy="${124 - k * 10}" rx="24" ry="6"/>`).join("") + box(290, 44, 86) + box(342, 38, 60) + '<path d="M410 82q8-14 16 0 8-14 16 0 8-14 16 0 8-14 16 0v6h-4v42h-56V88h-4Z"/>' + temple(510, 110, 52) + box(646, 40, 94) + [0, 1, 2, 3, 4, 5].map(k => `<ellipse cx="724" cy="${124 - k * 10}" rx="24" ry="6"/>`).join("") + [0, 1].map(k => `<ellipse cx="778" cy="${124 - k * 10}" rx="24" ry="6"/>`).join("") + box(820, 46, 70) + '<path d="M890 82q8-14 16 0 8-14 16 0 8-14 16 0v6h-3v42h-42V88h-3Z"/>' + box(960, 44, 80)
+  };
+  return k => { const t = (S[k] || S[0])(), e = svg("0 0 3060 130", [0, 1020, 2040].map(o => `<g transform="translate(${o} 0)">${t}</g>`).join(""), "sky"); e.setAttribute("preserveAspectRatio", "xMidYMax slice"); return e; };
+})();
+/* ---------- Vé tàu: mỗi trạm xong được một tấm ---------- */
+let arrived = 0;                                // trạm vừa xong, chờ mở màn hình "Tới trạm"
+const doneAt = d => Math.max(0, ...core(D.plan[d - 1]).map(t => S.t[d + "_" + t.k] || 0));
+const dmy = ms => { const t = new Date(ms), z = n => String(n).padStart(2, "0"); return `${z(t.getDate())}.${z(t.getMonth() + 1)}.${t.getFullYear()}`; };
+function ticket(d, fresh) {
+  const p = D.plan[d - 1], ms = doneAt(d);
+  return h("div.tix" + (fresh ? ".new" : ""), { "data-k": p.k || 0 },
+    h("div.tixa", null, SC(p.k || 0), h("small", { lang: "de" }, "Fahrkarte"), h("b", { lang: p.r ? null : "de" }, p.r || KAP[p.k]), h("p", null, p.k ? `Kapitel ${p.k}` : `Chặng ${Math.min(4, Math.ceil(d / 7))}`),
+      h("dl", null, h("div", null, h("dt", null, "Hành khách"), h("dd", null, window.B1_NAME || "Bạn")), h("div", null, h("dt", null, "Ngày tới"), h("dd", null, dmy(ms))))),
+    h("div.tixb", null, h("span", null, "Trạm"), h("b", null, String(d)), h("i.stamp", { "aria-hidden": true }, window.B1_LOP || "B1", h("small", null, dmy(ms).slice(0, 5)))));
+}
+function confetti(box) {
+  if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  const C = ["#ffd02e", "#ff8a5c", "#7fd0cb", "#fff", "#ff9ea6", "#80d7a1"], w = h("div.conf", { "aria-hidden": true }, Array.from({ length: 54 }, (_, i) => h("i", { style: `left:${Math.random() * 100}%;background:${C[i % 6]};--d:${(Math.random() * 1.3).toFixed(2)}s;--t:${(2.2 + Math.random() * 1.8).toFixed(2)}s;--r:${Math.round(360 + Math.random() * 720)}deg;--s:${Math.round(Math.random() * 120 - 60)}px` })));
+  box.append(w); setTimeout(() => w.remove(), 5600);
+}
+function viewTicket(d, fresh) {
+  const p = D.plan[d - 1], ids = [...p.w, ...p.p, ...p.v], known = ids.filter(i => S.c[i]?.[0] > 0).length, q = S.q[d], tr = train(), stat = (n, t) => h("div", null, h("b", null, String(n)), t);
+  if (fresh) tr.classList.add("off");
+  const run = h("div.run", { style: "--x:.5" }, tr), hero = h("section.hero.arr", { "data-k": p.k || 0 }, h("div.in", null,
+    h("a.back", { href: "#lotrinh" }, "← Lộ trình"),
+    h("div.sign", null, h("span", null, `Trạm ${d}`), h("h1", { tabindex: -1 }, d === 30 ? "Tới đích B1!" : fresh ? "Tới trạm rồi!" : p.r || KAP[p.k])),
+    h("p.lead", null, d === 30 ? "Bạn đã đi hết 30 trạm. Chúc bạn thi thật tốt!" : fresh ? "Giỏi lắm! Vé của trạm này đã vào bộ sưu tập." : "Bạn đã xong trạm này."),
+    h("div.stats", null, ids.length > 0 && stat(known, "mục đã nhớ"), q && stat(`${q[1]}/${q[2]}`, "câu kiểm tra đúng"), stat(D.plan.filter(x => ratio(x) === 1).length + "/30", "trạm đã xong"))),
+    h("div.rail", { "aria-hidden": true }, SC(p.k || 0), run));
+  main.replaceChildren(hero, h("div.tixw", null, ticket(d, fresh), h("div.row", null, d < 30 && h("a.btn.pri", { href: "#ngay-" + (d + 1) }, isDone(d + 1, "q") ? `Trạm ${d + 1}` : `Đi tiếp tới trạm ${d + 1}`), h("a.btn", { href: "#lotrinh" }, "Xem bộ vé"), h("a.btn", { href: "#ngay-" + d }, "Mở lại trạm này"))));
+  requestAnimationFrame(() => requestAnimationFrame(() => tr.classList.remove("off")));
+  if (fresh) setTimeout(() => hero.isConnected && confetti(hero), 900);
+}
+const ticketBook = () => { const n = D.plan.filter(p => ratio(p) === 1).length; return h("section.book", null, h("h2", null, `Bộ vé của bạn: ${n}/30`), h("p.muted", null, n ? "Bấm vào vé để xem lại." : "Xong mỗi trạm, bạn nhận một tấm vé có đóng dấu."),
+  h("ul", null, D.plan.map(p => { const ok = ratio(p) === 1; return h("li", null, ok ? h("a.mtix", { href: "#ve-" + p.d, "data-k": p.k || 0, "aria-label": `Vé trạm ${p.d}: ${p.r || KAP[p.k]}` }, SC(p.k || 0), h("b", null, String(p.d)), h("span", null, dmy(doneAt(p.d)).slice(0, 5))) : h("div.mtix.none", null, h("b", null, String(p.d)))); }))); };
 let lastX = 0;                                  // tàu chạy tiếp từ chỗ cũ
 function viewDay(d, home) {
   const p = D.plan[d - 1], T = tasksOf(p), left = T.filter(t => !t.extra && !isDone(d, t.k)), mins = left.reduce((a, t) => a + t.min, 0), pr = ratio(p);
@@ -227,39 +284,36 @@ function viewDay(d, home) {
     h("span.tick", null, h("input", { type: "checkbox", id: `t${d}${t.k}`, checked: ok, disabled: true, "aria-label": (ok ? "Đã xong: " : "Chưa xong: ") + t.name })),
     h("a", { href: open ? `#ngay-${d}-${t.k}` : null, "aria-disabled": open ? null : "true" }, h("i.pic", null, open ? icon(t.k) : svg("0 0 24 24", LOCK, "ic")), h("span", null, h("b", null, t.name), h("span.muted.small", null, t.sub)), h("span.min", null, `${t.min} phút`))); };
   const known = Object.values(S.c).filter(c => c[0] >= 1).length, stat = (n, t, href) => h(href ? "a" : "div", { href }, h("b", null, String(n)), t);
-  const tr = h("div.rail", { "aria-hidden": true }, h("div.run", { style: `--x:${lastX}` }, train())), week = Math.min(3, Math.floor((d - 1) / 7));
+  const tr = h("div.rail", { "aria-hidden": true }, SC(p.k || 0), h("div.run", { style: `--x:${lastX}` }, train())), week = Math.min(3, Math.floor((d - 1) / 7));
   main.replaceChildren(
     h("section.hero", null, h("div.in", null,
       home ? h("p.tag", null, "30 trạm ôn thi B1") : h("a.back", { href: "#lotrinh" }, "← Lộ trình"),
       h("div.sign", null, h("span", null, `Trạm ${d}`), h("h1", { tabindex: -1, lang: p.r ? null : "de" }, p.r || KAP[p.k])),
       home && window.B1_NAME && h("p.hi", null, `Chào ${window.B1_NAME}!`),
       h("p.lead", null, left.length ? `Còn ${left.length} việc, khoảng ${mins} phút.` : "Bạn đã xong trạm này."),
-      h("div.row", null, left.length ? h("a.btn.go", { href: `#ngay-${d}-${left[0].k}` }, (left.length === core(p).length ? "Bắt đầu: " : "Học tiếp: ") + left[0].name) : d < 30 && h("a.btn.go", { href: "#ngay-" + (d + 1) }, `Tới trạm ${d + 1}`)),
+      h("div.row", null, left.length ? h("a.btn.go", { href: `#ngay-${d}-${left[0].k}` }, (left.length === core(p).length ? "Bắt đầu: " : "Học tiếp: ") + left[0].name) : d < 30 && h("a.btn.go", { href: "#ngay-" + (d + 1) }, `Tới trạm ${d + 1}`), !left.length && h("a.btn.ghost", { href: "#ve-" + d }, "Xem vé")),
       h("div.stats", null, stat(`${T.filter(t => !t.extra).length - left.length}/${T.filter(t => !t.extra).length}`, "việc đã xong"), stat(known, "mục đã nhớ", "#onlai"), stat(p.d > 1 && isDone(d, "r") ? 0 : Math.min(due().length, REV(p)), "thẻ cần ôn", "#on-han"))), tr),
     h("div.cols", null,
       h("section", null, h("h2", null, "Việc ở trạm này"), left.length > 0 && h("p.muted.small", { style: "margin-bottom:10px" }, "Làm lần lượt từ trên xuống. Xong mục này thì mục sau mở."), h("ul.tasks.stops", null, T.filter(t => !t.extra).map(li)), home && [h("p.muted.small", { id: "sync", style: "margin-top:16px" }, SYNC[syncState]), OUTSIDE && h("p.small", null, h("a", { href: "#onlai" }, "Lưu tiến độ ra file, chuyển sang máy khác"))]),
       h("aside", null, T.some(t => t.extra) && [h("h2", null, "Làm thêm nếu còn giờ"), h("ul.tasks", null, T.filter(t => t.extra).map(li))], h("h2", null, `Chặng ${week + 1}`), weekLine(week, d))));
   main.querySelectorAll(".in").forEach(n => [...n.childNodes].forEach(c => { if (c.nodeType === 3) c.remove(); }));
-  requestAnimationFrame(() => requestAnimationFrame(() => { lastX = pr; tr.firstChild.style.setProperty("--x", pr); }));
+  requestAnimationFrame(() => requestAnimationFrame(() => { lastX = pr; tr.lastChild.style.setProperty("--x", pr); }));
 }
 const WEEKS = [[1, 7], [8, 14], [15, 21], [22, 30]];
 const miniTram = () => { const e = svg("0 0 32 36", '<path d="M6 2h20q5 0 5 6v18q0 5-5 5H6q-5 0-5-5V8q0-6 5-6Z" fill="#ffd02e" stroke="#14211f" stroke-width="2"/><rect x="5" y="8" width="22" height="11" rx="2.500" fill="#17302f"/><path d="M9 8h6l-4 11H6Z" fill="#fff" opacity=".18"/><path d="M11 4.500h10" stroke="#14211f" stroke-width="2" stroke-linecap="round"/><circle cx="8" cy="25" r="2.300" fill="#fff" stroke="#14211f"/><circle cx="24" cy="25" r="2.300" fill="#fff" stroke="#14211f"/><path d="M7 31v3M25 31v3" stroke="#14211f" stroke-width="4" stroke-linecap="round"/>', "mini"); e.setAttribute("aria-hidden", "true"); return e; };
 const weekLine = (i, here) => h("ol.metro", null, D.plan.slice(WEEKS[i][0] - 1, WEEKS[i][1]).map(p => { const x = ratio(p), o = isOpen(p.d); return h("li" + (x === 1 ? ".full" : x > 0 ? ".part" : "") + (p.r ? ".rev" : "") + (p.d === here ? ".now" : "") + (o ? "" : ".shut"), null, p.d === here && miniTram(),
   h(o ? "a" : "div", { href: o ? "#ngay-" + p.d : null, "aria-current": p.d === here ? "true" : null }, h("b", null, "Trạm " + p.d), h("span", { lang: p.r ? null : "de" }, p.r || `${p.k}. ${KAP[p.k]}`), o ? x === 1 ? h("em", null, "Xong") : x > 0 && h("em", null, Math.round(x * 100) + "%") : h("em", { role: "img", "aria-label": "Chưa mở" }, svg("0 0 24 24", LOCK, "ic")))); }));
-// Dãy phố sau đường ray
-const SKY = [[0, 40, 46], [44, 30, 70], [78, 52, 38], [134, 26, 84], [164, 44, 54], [212, 60, 34], [276, 28, 66], [308, 48, 48], [360, 34, 78], [398, 56, 40], [458, 30, 60], [492, 46, 90], [542, 54, 44], [600, 28, 72], [632, 50, 50], [686, 32, 64], [722, 58, 36], [784, 30, 82], [818, 46, 52], [868, 32, 68], [904, 52, 42], [960, 40, 58]];
-const skyline = () => { const e = svg("0 0 3060 130", [0, 1020, 2040].map(o => `<g transform="translate(${o} 0)">` + SKY.map(([x, w, y], k) => `<path d="M${x} 130V${130 - y}${k % 3 === 1 ? `l${w / 2}-16 ${w / 2} 16` : `h${w}`}V130Z"/>`).join("") + '<path d="M250 130V22h4v108Z"/><circle cx="252" cy="42" r="8"/><path d="M660 130V60l10-34 10 34v70Z"/></g>').join(""), "sky"); e.setAttribute("preserveAspectRatio", "xMidYMax slice"); return e; };
 function viewPlan() {
   const cur = curDay(), done = D.plan.filter(p => ratio(p) === 1).length, pr = done === 30 ? 1 : (cur - 1 + ratio(D.plan[cur - 1])) / 30;
   const again = main.querySelector(".plan"), tr = train(); if (!again) tr.classList.add("off");
-  const line = h("div.rail", { "aria-hidden": true }, skyline(), h("div.run", { style: `--x:${again ? again.dataset.x : pr}` }, tr, h("div.goal", null, h("b", null, "B1")),
+  const line = h("div.rail", { "aria-hidden": true }, SC(0), h("div.run", { style: `--x:${again ? again.dataset.x : pr}` }, tr, h("div.goal", null, h("b", null, "B1")),
     h("div.pts", null, D.plan.map(p => h("i" + (ratio(p) === 1 ? ".in1" : p.d === cur ? ".at" : "") + (p.d % 7 === 0 && p.d < 28 ? ".big" : ""), { style: `--p:${(p.d - 1) / 30}` }, p.d % 7 === 0 && p.d < 28 ? String(p.d) : null)))));
   main.replaceChildren(
     h("section.hero.plan", { "data-x": pr }, h("div.in", null,
       h("p.tag", null, done ? `Đã xong ${done}/30 trạm` : "Tuyến học của bạn"), h("h1", { tabindex: -1 }, "Lộ trình 30 trạm"),
       h("p.lead", null, done === 30 ? "Tàu đã tới đích. Chúc bạn thi tốt!" : `Tàu đang ở trạm ${cur}. Xong trạm này mới mở trạm sau.`),
       done < 30 && h("a.btn.go", { href: "#ngay-" + cur }, `Học tiếp trạm ${cur}`)), line),
-    h("div.weeks", null, WEEKS.map((_, i) => h("section", null, h("h2", null, `Chặng ${i + 1}`), weekLine(i, cur)))));
+    h("div.weeks", null, WEEKS.map((_, i) => h("section", null, h("h2", null, `Chặng ${i + 1}`), weekLine(i, cur)))), ticketBook());
   requestAnimationFrame(() => requestAnimationFrame(() => { tr.classList.remove("off"); line.querySelector(".run").style.setProperty("--x", pr); }));
 }
 
@@ -568,7 +622,7 @@ function quiz(L, o) {
       o.done?.(good, L.length);
       return put(box, h("div.card", null, h("h3", null, `${good}/${L.length} câu đúng`), h("p", null, miss.length ? "Xem lại các câu sai. Mục sai sẽ quay lại trong phần ôn." : "Không sai câu nào."),
         miss.length ? h("ul.lines", null, miss.map(q => h("li", null, h("p", { lang: "de" }, q.big || q.sub || q.ask), h("p.de", { lang: "de" }, q.ans), q.note && h("p.vi", null, q.note)))) : null),
-        h("div.row", null, h("a.btn.pri", { href: o.back[0] }, "Quay lại"), o.again && h("button", { onclick: o.again }, "Làm bài khác")));
+        h("div.row", null, h("a.btn.pri", { href: o.back[0] }, arrived ? "Tàu vào trạm →" : "Quay lại"), o.again && h("button", { onclick: o.again }, "Làm bài khác")));
     }
     const q = L[i];
     put(box, h("p.muted", null, `Câu ${i + 1}/${L.length}`), bar(i / L.length), askQ(q, ok => { if (ok) { good++; touch(); } else { miss.push(q); if (q.id) grade(q.id, 0); } i++; next(); }));
@@ -865,11 +919,15 @@ function route(keep) {
   if (!keep) { clean?.(); hush(); } else if (clean) return;
   clean = null; onKey = null;
   const H = location.hash.slice(1), [a, b, c, e] = H.split("-"), d = +b;
-  const tab = a === "lotrinh" || a === "ngay" ? "lotrinh" : ["onlai", "on", "nghe"].includes(a) ? "onlai" : ["tracuu", "de", "email", "cau", "them", "bai"].includes(a) ? "tracuu" : "homnay";
+  const tab = ["lotrinh", "ngay", "ve"].includes(a) ? "lotrinh" : ["onlai", "on", "nghe"].includes(a) ? "onlai" : ["tracuu", "de", "email", "cau", "them", "bai"].includes(a) ? "tracuu" : "homnay";
   const y = scrollY, cur = curDay();
   document.querySelectorAll("#nav a").forEach(n => { const on = n.dataset.k === (a === "ngay" && d === cur ? "homnay" : tab); on ? n.setAttribute("aria-current", "page") : n.removeAttribute("aria-current"); });
+  if (arrived && !keep && (a === "ngay" && d === arrived && !c || a === "homnay" || !a)) { const z = arrived; arrived = 0; history.replaceState(null, "", "#ve-" + z); document.body.dataset.k = D.plan[z - 1].k || 0; return viewTicket(z, true); }
+  const kd = a === "ngay" || a === "ve" ? d : a === "homnay" || !a ? cur : 0; document.body.dataset.k = kd >= 1 && kd <= 30 && isOpen(kd) ? D.plan[kd - 1].k || 0 : 0;   // màu theo Kapitel
   const find = ["#tracuu", "Tra cứu"];
   if (a === "ngay" && d >= 1 && d <= 30) !isOpen(d) ? viewLocked(d) : c ? runTask(d, c, e) : viewDay(d, d === cur);
+  else if (a === "ve" && d >= 1 && d <= 30 && ratio(D.plan[d - 1]) === 1) viewTicket(d);
+  else if (a === "ve" && d >= 1 && d <= 30) !isOpen(d) ? viewLocked(d) : viewDay(d, d === cur);
   else if (a === "lotrinh") viewPlan();
   else if (a === "nghe") D.hear.has(b) ? hearOne(b) : hearList();
   else if (a === "onlai") viewReview();
