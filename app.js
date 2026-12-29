@@ -409,6 +409,7 @@ const norm = s => s.toLowerCase().replace(/\s[-–]+\s/g, " ").replace(/[„“�
 const uml = s => norm(s).replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue");
 const hasVoice = () => !!document.body.dataset.voice;
 const PREPS = ["an", "auf", "über", "um", "für", "mit", "von", "vor", "bei", "nach", "zu", "in", "aus", "gegen"];
+const HAI = { für: ["gegen"], gegen: ["für"], um: ["für"], aus: ["von"], unter: ["an"], an: ["in", "mit", "bei"] };   // giới từ nhiễu có thể cũng đúng: không đưa vào
 const FUS = ["am", "ans", "im", "ins", "beim", "vom", "zum", "zur"];
 const gapIn = (s, w) => s.replace(new RegExp(`(^|[^\\p{L}])${w.replace(/[/\\^$*+?.()|[\]{}]/g, "\\$&")}(?![\\p{L}])`, "u"), "$1_____");
 const hint = w => `${w[0]}… (${w.length} chữ cái)`;
@@ -447,7 +448,7 @@ const Q = {
   both(id) { const x = W(id), p = x[5].split(" ").slice(1).join(" "), A = x[5].split(" ")[0].split("/"); return { id, ask: "Viết Präteritum và Perfekt, ví dụ: ging – ist gegangen", big: `${x[1]} – … – …`, sub: x[2], type: true, ans: `${x[4]} – ${x[5]}`, alts: x[4].split("/").flatMap(a => A.flatMap(b => p.split("/").map(c => `${a} ${b} ${c}`))), note: x[9], say: x[4].split("/")[0] + ", " + p.split("/")[0] }; },
   vperf(id) { const x = W(id); return { id, ask: "Viết lại câu ở Perfekt", big: x[8].replace("___", x[10]), sub: x[9], type: true, long: true, ans: x[11], loose: true, note: `${x[1]} – ${x[4]} – ${x[5]}`, say: x[11] }; },
   pmean(id) { const x = W(id), o = ppool(x, 3, D.phr); return { id, ask: "Nghĩa là gì?", big: x[2], opts: shuf([x[3], ...o]), ans: x[3], note: x[4], say: x[4] }; },
-  prep(id) { const x = W(id), a = x[7], P = FUS.includes(a) ? FUS : PREPS; return { id, ask: "Điền giới từ", big: gapIn(x[4], a), sub: x[5] || x[3], opts: shuf([a, ...pick(P.filter(p => p !== a), 3)]), ans: a, note: `${x[2]}: ${x[3]}`, say: x[4] }; },
+  prep(id) { const x = W(id), a = x[7], P = FUS.includes(a) ? FUS : PREPS; return { id, ask: "Điền giới từ", big: gapIn(x[4], a), sub: x[5] || x[3], opts: shuf([a, ...pick(P.filter(p => p !== a && !HAI[a]?.includes(p)), 3)]), ans: a, note: `${x[2]}: ${x[3]}`, say: x[4] }; },
   pcloze(id) { const x = W(id); return { id, ask: "Gõ từ còn thiếu", big: gapIn(x[4], x[10]), sub: `${x[5] || x[3]} · ${hint(x[10])}`, type: true, ans: x[10], note: `${x[2]}: ${x[3]}`, say: x[4] }; },
   porder(id) { const x = W(id); return { id, ask: "Sắp xếp thành câu", sub: x[5] || x[3], order: chunks(x[4]), ans: x[4], loose: true, note: x[2], say: x[4] }; },
   aux(id) { const x = W(id), a = x[5].split(" ")[0]; return { id, ask: "Perfekt đi với hat hay ist?", big: `er _____ ${x[5].split(" ").slice(1).join(" ")}`, sub: `${x[1]}: ${x[2]}`, three: true, opts: ["hat", "ist"], ans: a, note: x[5] }; },

@@ -256,10 +256,10 @@ mark.fk{background:var(--sun);color:#14211f;padding:0 4px}mark.fv{color:var(--ac
 .fstops label:hover i{background:var(--soft)}.fstops :checked~i{background:var(--sun);color:#14211f;border-color:var(--ink);scale:1.14}
 .fkname{text-align:center;font-weight:600;margin:8px 0 0}
 main>.row:empty{display:none}
-@media(max-width:700px){.fkind,.fstops{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding:4px 16px}.fkind::-webkit-scrollbar,.fstops::-webkit-scrollbar{display:none}.fstops{justify-content:flex-start;gap:10px;padding-block:6px}.fstops::before{content:none}.fstops label+label::before{content:"";position:absolute;right:calc(100% - 4px);width:20px;height:6px;background:var(--act)}}
+@media(max-width:740px){.fkind,.fstops{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding:4px 16px}.fkind::-webkit-scrollbar,.fstops::-webkit-scrollbar{display:none}.fstops{justify-content:flex-start;gap:10px;padding-block:6px}.fstops::before{content:none}.fstops label+label::before{content:"";position:absolute;right:calc(100% - 4px);width:20px;height:6px;background:var(--act)}}
 .fstops label:hover :checked~i{background:var(--sun)}
 main>.fline+.row,main>.fkb{margin-top:16px}main>.fkb:empty{display:none}main>.fkb+div{margin-top:18px}
-@media(max-width:700px){main>.fkind{width:100%;margin-inline:0;scroll-padding:16px}main>.fkind::after{content:"";flex:0 0 1px}main>.fline{width:100%}.fstops{margin-inline:0}}
+@media(max-width:740px){main>.fkind{width:100%;margin-inline:0;scroll-padding:16px}main>.fkind::after{content:"";flex:0 0 1px}main>.fline{width:100%}.fstops{margin-inline:0}}
 .fstops i{position:relative;z-index:1}
 .half{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;border-color:var(--act);background:var(--soft)}.half p{margin:0}
 .hero .tag{margin:0 0 10px;font:600 1.05rem/1.2 var(--head);color:var(--sun);letter-spacing:.02em}
