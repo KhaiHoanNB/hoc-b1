@@ -34,7 +34,7 @@
 /* đầu tàu */
 .cab{position:relative;flex:none;width:var(--cab);margin-top:-9px}.cabs,.cabs svg{position:absolute;inset:0;width:100%;height:100%}.cab .cabs{inset:0 0 -30px -2px;width:auto;height:auto}
 .dest{position:absolute;left:5%;top:16px}.led{font:600 .95rem/1 var(--head);background:#101514;color:#ffae2b;border-radius:4px;padding:4px 7px;letter-spacing:.06em;text-shadow:0 0 7px #ff9d00}
-.drv{position:absolute;left:3%;bottom:50px;width:44%;height:43%;grid-template-rows:1fr 17px}.drv .pane:before{display:none}.drv .pet{width:52px;margin-left:-26px}
+.drv{position:absolute;left:2%;bottom:50px;width:44%;height:43%;grid-template-rows:1fr 17px}.drv .pane:before{display:none}.drv .pet{width:52px;margin-left:-26px}
 .beam{position:absolute;left:94%;bottom:-18%;width:420px;height:200px;background:linear-gradient(90deg,#fff6b0b3,#fff6b000);clip-path:polygon(0 42%,100% 0,100% 100%,0 54%);opacity:0;transition:opacity .25s}
 /* thẻ xác nhận */
 .sheet{position:fixed;z-index:5;left:50%;bottom:14px;translate:-50% 0;width:min(720px,100% - 20px);background:#fff;color:#14211f;border-radius:20px;box-shadow:0 14px 44px #0008;display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:2px 12px;padding:14px;align-items:center;animation:len .35s cubic-bezier(.2,1.2,.4,1) both}

@@ -297,7 +297,7 @@ function viewDay(d, home) {
     h("section.hero", null, h("div.in", null,
       home ? h("p.tag", null, "30 trạm ôn kiến thức B1") : h("a.back", { href: "#lotrinh" }, "← Lộ trình"),
       h("div.sign", null, h("span", null, `Trạm ${d}`), h("h1", { tabindex: -1, lang: p.r ? null : "de" }, p.r || KAP[p.k])),
-      home && window.B1_NAME && h("p.hi", null, `Chào ${window.B1_NAME}!`),
+      home && window.B1_NAME && h("p.hi", null, `Chào ${window.B1_NAME.replace(/^Cô /, "cô ")}!`),
       h("p.lead", null, left.length ? `Còn ${left.length} việc, khoảng ${mins} phút.` : "Bạn đã xong trạm này."),
       h("div.row", null, left.length ? h("a.btn.go", { href: `#ngay-${d}-${left[0].k}` }, (left.length === core(p).length ? "Bắt đầu: " : "Học tiếp: ") + left[0].name) : d < 30 && h("a.btn.go", { href: "#ngay-" + (d + 1) }, `Tới trạm ${d + 1}`), !left.length && h("a.btn.ghost", { href: "#ve-" + d }, "Xem vé")),
       h("div.stats", null, stat(`${T.filter(t => !t.extra).length - left.length}/${T.filter(t => !t.extra).length}`, "việc đã xong"), stat(known, "mục đã nhớ", "#onlai"), stat(p.d > 1 && isDone(d, "r") ? 0 : Math.min(due().length, REV(p)), "thẻ cần ôn", "#on-han"))), tr),

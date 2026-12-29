@@ -33,8 +33,8 @@
   box.append(el("p", "tag", "30 trạm ôn kiến thức B1"), h1, f, act); f.append(left, right); hero.append(box, rail); main.replaceChildren(hero);
   gaP.then(() => { if (!ga.tau) return; run.insertAdjacentHTML("beforeend", ga.tau); rail.insertAdjacentHTML("afterbegin", ga.canh); run.firstChild.classList.add("off"); });
   const HINT = "Gõ một hai chữ đầu của tên, rồi bấm vào tên bạn.";
-  // Khớp từ đầu bất kỳ chữ nào trong tên, không cần dấu. "Test" chỉ hiện khi gõ đủ chữ.
-  const match = t => { const k = one(t); return k ? list.filter(n => plain(n) === "test" ? k === "test" : n.trim().split(/\s+/).some((_, i, w) => one(w.slice(i).join(" ")).startsWith(k))).sort((a, b) => (one(b) === k) - (one(a) === k)) : []; };
+  // Khớp từ đầu bất kỳ chữ nào trong tên, không cần dấu.
+  const match = t => { const k = one(t); return k ? list.filter(n => n.trim().split(/\s+/).some((_, i, w) => one(w.slice(i).join(" ")).startsWith(k))).sort((a, b) => (one(b) === k) - (one(a) === k)) : []; };
   // Trạm đang học, tính như app.js: trạm đầu tiên còn việc chính chưa xong
   const core = p => [p.d > 1 && "r", [1, 7, 29].includes(p.d) && "i", p.r && p.d >= 28 && "m", ...(p.k > 0 ? ["w", "p", "s", "v"] : []), p.h.length && "l", p.x && "x", p.t.length && "a", p.e && p.d !== 28 && "e", p.d !== 28 && "q"].filter(Boolean);
   const station = (plan, ...S) => {
@@ -57,6 +57,7 @@
     })();
     return () => { on = false; };
   };
+  const goi = n => /^cô /i.test(n) ? n.replace(/^Cô/, "cô") : n.trim().split(/\s+/).pop();   // "Chào cô Thương", "Chào Nguyệt"
   const ask = () => {
     h1.textContent = "Bạn là ai?"; num.textContent = "?"; act.replaceChildren(); f.className = "tix gtix"; run.firstChild?.classList.add("off");
     const lab = el("label", "", "Hành khách"), inp = el("input"), who = el("div", "gwho"), msg = el("p", "gmsg", HINT);
@@ -71,8 +72,8 @@
     left.replaceChildren(top(), lab, inp, who, msg); inp.focus();
   };
   const show = name => {
-    f.onsubmit = e => e.preventDefault(); h1.textContent = `Chào ${name.trim().split(/\s+/).pop()}!`; f.className = "tix gtix duoc"; num.textContent = "…";
-    const nm = el("b", "", name), at = el("p", "gat", "Đang xem bạn học tới trạm nào…"), go = el("button", "go", "Lên tàu"), no = el("button", "ghost", "Không phải tôi");
+    f.onsubmit = e => e.preventDefault(); h1.textContent = `Chào ${goi(name)}!`; f.className = "tix gtix duoc"; num.textContent = "…";
+    const nm = el("b", "", name), at = el("p", "gat", "Đang xem đã học tới trạm nào…"), go = el("button", "go", "Lên tàu"), no = el("button", "ghost", "Không phải tôi");
     nm.id = "gten"; at.setAttribute("role", "status"); go.type = no.type = "button"; left.replaceChildren(top(), el("span", "glab", "Hành khách"), nm, at); act.replaceChildren(go, no); go.focus();
     run.firstChild?.classList.remove("off");
     const stop = xem(name, (n, t) => { num.textContent = n; at.textContent = t; });
@@ -82,6 +83,6 @@
       setTimeout(() => { main.replaceChildren(); start(name); }, matchMedia("(prefers-reduced-motion:reduce)").matches ? 0 : 1250);
     };
   };
-  if (GHE) { const s = el("script"); s.src = "ghe.js" + V; s.onload = () => window.B1_GHE({ list, LOP, V, el, xem, start, gaP, canh: () => ga.canh }); s.onerror = ask; document.body.append(s); return; }
+  if (GHE) { const s = el("script"); s.src = "ghe.js" + V; s.onload = () => window.B1_GHE({ list, LOP, V, el, xem, goi, start, gaP, canh: () => ga.canh }); s.onerror = ask; document.body.append(s); return; }
   ask();
 })();
