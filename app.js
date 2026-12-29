@@ -162,11 +162,36 @@ function sayLocal(L, rate) {
   if (syn.speaking || syn.pending) { syn.cancel(); setTimeout(go, 150); } else go();
   if (IOS) try { if (!localStorage.getItem("b1-nhac-tieng")) { localStorage.setItem("b1-nhac-tieng", "1"); toast("Không nghe thấy? Tắt chế độ im lặng của iPhone và tăng âm lượng.", 6500); } } catch {}
 }
+// Bản lớp: mỗi câu là một file mp3 thu sẵn trong thư mục am/. Phát như phát nhạc nên nút im lặng của iPhone không chặn, và to đúng theo nút âm lượng.
+// Tên file tính từ chữ của câu; phải giống hàm ma() trong tieng/lam.py
+const AM = window.B1_LOP ? "am/" : ""; let au = null, nghi = 0;
+function maTieng(t) {
+  let a = 0xdeadbeef, b = 0x41c6ce57; t = t.trim();
+  for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909); b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+function phat(L, rate) {
+  hush(); const mine = reading; au ||= new Audio(); au.preload = "auto"; let i = 0;
+  const next = () => {
+    if (mine !== reading || i >= L.length) return; let hong = false, keu = false; const k = i;
+    const loi = e => {
+      if (hong || keu || mine !== reading || k !== i || e?.name === "AbortError") return; hong = true; clearTimeout(cho);
+      if (e?.name === "NotAllowedError") return toast("Bấm nút nghe để nghe nhé.");
+      sayLocal(L.slice(k), rate);                 // chưa có file hoặc mất mạng: nhờ giọng của máy
+    };
+    const cho = setTimeout(() => { if (mine === reading && k === i && !keu) { au.pause(); loi(); } }, 6000);   // mạng quá chậm
+    au.onplaying = () => { keu = true; clearTimeout(cho); };
+    au.onended = () => { if (mine !== reading) return; i++; nghi = setTimeout(next, 300); };
+    au.onerror = () => loi(); au.src = AM + maTieng(L[i]) + ".mp3"; au.play().catch(loi);
+  };
+  next();
+}
 async function initVoice() {
   const look = () => { deVoice = pickVoice(); if (deVoice) document.body.dataset.voice = 1; };
   try { look(); window.speechSynthesis?.addEventListener?.("voiceschanged", look); } catch {}
   try { tts = await window.claude?.use?.("tts") || null; } catch {}
-  if (tts) document.body.dataset.voice = 1;
+  if (tts || AM) document.body.dataset.voice = 1;
 }
 async function speak(x, rate = .9) {
   const L = Array.isArray(x) ? x : [x];
@@ -178,9 +203,9 @@ async function speak(x, rate = .9) {
     try { for (const g of G) { if (mine !== reading) return; await tts.speak(g); } return; }
     catch (e) { if (mine !== reading) return; if (e?.code === "rate_limited") return toast("Chờ một chút rồi bấm nghe lại."); if (e?.code !== "not_granted") return; tts = null; }
   }
-  sayLocal(L, rate);
+  AM ? phat(L.filter(t => t?.trim()), rate) : sayLocal(L, rate);
 }
-function hush() { reading++; clearTimeout(watch); try { tts?.stop(); if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch {} }
+function hush() { reading++; clearTimeout(watch); clearTimeout(nghi); if (au && !au.paused) au.pause(); try { tts?.stop(); if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch {} }
 const say = (t, label = "Nghe") => h("button.say", { type: "button", "aria-label": Array.isArray(t) ? label : "Nghe: " + t.slice(0, 60), onclick: e => { e.stopPropagation(); speak(t); } }, label);
 
 /* ---------- Hình vẽ: ga tàu, biểu tượng ---------- */
