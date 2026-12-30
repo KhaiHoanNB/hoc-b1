@@ -242,7 +242,7 @@ function tasksOf(p) {
   const all = due().length, n = Math.min(all, REV(p));
   if (p.d > 1) add("r", null, isDone(p.d, "r") ? "Đã ôn ở trạm này" : n ? `${n} thẻ cần nhớ lại nhất hôm nay` : "Chưa có thẻ nào đến hạn", Math.max(2, Math.round(n / 8)));
   if (p.d === 1 || p.d === 7 || p.d === 29) add("i", null, "Tám câu giám khảo hay hỏi", 10);
-  if (p.r && p.d >= 28) add("m", { 28: "Thi thử phần viết", 29: "Thi thử phần nói", 30: "Tổng duyệt" }[p.d], { 28: "Đọc, Sprachbausteine, viết; phần nghe ở mục dưới", 29: "Ba phần nói, bấm giờ như thật", 30: "Việc cần xem lại trước ngày thi" }[p.d], { 28: 120, 29: 30, 30: 15 }[p.d]);
+  if (p.r && p.d >= 28) add("m", { 28: "Thi thử phần viết", 29: "Thi thử phần nói", 30: "Tổng duyệt" }[p.d], { 28: "Đề telc: đọc, Sprachbausteine, nghe, viết", 29: "Ba phần nói, bấm giờ như thật", 30: "Việc cần xem lại trước ngày thi" }[p.d], { 28: 120, 29: 30, 30: 15 }[p.d]);
   if (study) {
     const left = p.w.filter(id => !S.c[id] || S.c[id][0] === 0).length;
     add("w", null, left ? `${left}/${p.w.length} từ chưa nhớ · Kapitel ${p.k}` : `Đã nhớ cả ${p.w.length} từ`, slow() ? 45 : 25);
@@ -251,7 +251,7 @@ function tasksOf(p) {
     add("g", first(p) ? `Ngữ pháp Kapitel ${p.k}` : `Mẫu câu, bài mẫu Kapitel ${p.k}`, first(p) ? "Bảng chia, quy tắc, lưu ý" : "Nói, viết, cụm từ bài nghe, lỗi hay gặp", 8, true);
     add("v", null, p.v.map(i => IDX.get(i)[1][1]).slice(0, 4).join(", ") + "…", slow() ? 15 : 8);
   }
-  if (p.h.length) { const X = p.h.map(i => D.hear.get(i)); add("l", null, X.length > 1 ? `${X.length} bài: ${X.map(x => x[8] ? x[3] : x[2]).join(", ")}` : `${X[0][2]}: ${X[0][3]}`, X.reduce((a, x) => a + hearMin(x), 0)); }
+  if (p.h.length) { const X = p.h.map(i => D.hear.get(i)); add("l", null, X.length > 1 ? `${X.length} bài: ${X.map(x => x[3]).join(", ")}` : `${X[0][2]}: ${X[0][3]}`, X.reduce((a, x) => a + hearMin(x), 0)); }
   if (p.x) add("x", null, `${p.x.length} câu, có đáp án`, 8);
   if (p.t.length) {
     const [a, b] = p.d % 2 ? p.t : [p.t[1], p.t[0]];
@@ -861,15 +861,8 @@ function teil1(back, done) {
     more("Viết phần giới thiệu của bạn", draft("teil1", "Giới thiệu bản thân, 8 đến 10 câu", 10, "Đây là phần nói Teil 1: giới thiệu bản thân.")), done && h("button.pri", { onclick: () => { done(); location.hash = back[0]; } }, "Đã luyện xong"));
 }
 const ext = (u, t) => h("a.btn", { href: u, target: "_blank", rel: "noopener" }, t);
-const HOW = {
-  S: ["Slow German", "Đọc trước năm câu, rồi nghe tập này hai lần không nhìn lời thoại. Sau đó chọn Richtig hoặc Falsch rồi bấm Chấm bài."],
-  1: ["Teil 1: nắm ý chính", "Năm đoạn ngắn, mỗi đoạn một câu đúng/sai. Đi thi chỉ được nghe một lần, nên đọc kỹ năm câu trước khi bấm nghe."],
-  2: ["Teil 2: nghe chi tiết", "Một cuộc phỏng vấn dài, mười câu đúng/sai, nghe hai lần. Gạch chân số, tên, thời gian và từ phủ định trong câu hỏi."],
-  3: ["Teil 3: tìm thông tin", "Năm thông báo ngắn, mỗi thông báo một câu đúng/sai, nghe hai lần. Chỉ chờ đúng thông tin câu hỏi cần."],
-  F: ["Đề đủ ba Teil, 20 câu", "Làm một mạch, không dừng audio. Teil 1 nghe một lần, Teil 2 và 3 nghe hai lần. Xong mới mở đáp án."]
-};
 const RES = [[3, "Đúng hết", "good"], [2, "Sai 1–2 câu", "mid"], [1, "Cần nghe lại", "bad"]], hres = id => S.q["h" + id]?.[1] || 0;
-const hearMeta = x => x[8] ? `${x[7]} · dài ${x[6]} phút` : `${x[7]} · ${x[5]} · khoảng ${x[6]} phút`, hearMin = x => x[8] ? x[6] * 2 + 5 : x[6];
+const hearMeta = x => `${x[7]} · dài ${x[6]} phút`, hearMin = x => x[6] * 2 + 5;
 const hearLink = (id, i) => { const x = D.hear.get(id), v = hres(id); return h("li." + (v > 1 ? "full" : v ? "part" : "new"), null, h("a", { href: "#nghe-" + id }, h("i.num", null, v > 1 ? svg("0 0 24 24", '<path d="M5 12.500l4.500 4.500L19 7.500"/>', "ic") : String(i + 1)), h("span.gt", null, h("b", { lang: "de" }, x[3]), h("span.muted.small", null, hearMeta(x))), h("em", null, v ? RES.find(z => z[0] === v)[1] : "Chưa nghe"))); };
 function saveHear(id, v) { touch(); S.q["h" + id] = [now(), v, 0]; changed("chinh"); }
 // Trình phát của Podigee báo chiều cao cần có khi mở hoặc đóng lời thoại
@@ -901,38 +894,32 @@ function sgCard(id, onres) {
     put(foot, ok, old ? h("p.muted.small", null, "Lần trước: " + RES.find(z => z[0] === old)[1].toLowerCase() + ".") : null);
   };
   show();
-  return h("section.card.hcard", null, h("h3", { lang: "de" }, x[3]), h("p.muted", null, `${x[2]} · ${hearMeta(x)}`), h("p", null, HOW.S[1]),
+  return h("section.card.hcard", null, h("h3", { lang: "de" }, x[3]), h("p.muted", null, `${x[2]} · ${hearMeta(x)}`), h("p", null, "Đọc trước năm câu, rồi nghe tập này hai lần không nhìn lời thoại. Sau đó chọn Richtig hoặc Falsch rồi bấm Chấm bài."),
     // Trình phát chính thức của Slow German; trang trên Claude chặn khung ngoài nên chỉ có nút mở
     window.B1_LOP && h("iframe.sgp", { src: x[9], title: "Trình phát: " + x[3], allow: "autoplay; encrypted-media; clipboard-write" }),
     window.B1_LOP ? sgHelp(x) : h("p", null, h("a.btn.pri", { href: x[4], target: "_blank", rel: "noopener" }, "Mở tập này ↗")), box, foot);
 }
-function hearCard(id, onres) {
-  const x = D.hear.get(id); if (x[8]) return sgCard(id, onres);
-  return h("section.card.hcard", null, h("h3", { lang: "de" }, x[3]), h("p.muted", null, `${x[2]} · ${hearMeta(x)}`), h("p", null, HOW[x[1]][1]),
-    h("p", null, h("a.btn.pri", { href: x[4], target: "_blank", rel: "noopener" }, "Mở bài nghe ↗")),
-    h("div.res", { role: "radiogroup", "aria-label": "Kết quả bài " + x[3] }, h("b.small", null, "Nghe xong, bạn làm thế nào?"), h("div", null, RES.map(([v, t, c]) => h("label." + c, null, h("input", { type: "radio", name: "h" + id, value: v, checked: hres(id) === v, onchange: () => { saveHear(id, v); onres?.(); } }), h("span", null, t))))));
-}
 const afterHear = () => h("section.card", null, h("h3", null, "Sau khi chấm"), h("ol", { style: "margin:0;padding-left:1.3em" }, ["Với câu sai, mở lời thoại và tìm đúng câu chứa đáp án.", "Nghe lại đoạn đó, vừa nghe vừa nhìn chữ.", "Nghe lần nữa không nhìn chữ rồi nói theo hai đến ba câu."].map(x => h("li", null, x))));
 function listen(p, back, done) {
-  page(back, "Luyện nghe", h("p", null, p.h.length > 1 ? "Làm lần lượt từng bài. " : "", p.h.some(i => D.hear.get(i)[8]) ? "Podcast Slow German của Annik Rubens: nói chậm, miễn phí. " + (window.B1_LOP ? "Bấm nghe ngay bên dưới." : "Nút bên dưới mở tập đó trong thẻ mới, có trình phát và lời thoại.") : "Nút bên dưới mở thẳng bài nghe trong thẻ mới, miễn phí. Làm xong thì quay lại đây chọn kết quả."),
-    p.h.map(i => hearCard(i, () => { if (p.h.every(hres)) done(); })), afterHear(),
+  page(back, "Luyện nghe", h("p", null, p.h.length > 1 ? "Làm lần lượt từng bài. " : "", "Podcast Slow German của Annik Rubens: nói chậm, miễn phí. ", window.B1_LOP ? "Bấm nghe ngay bên dưới." : "Nút bên dưới mở tập đó trong thẻ mới, có trình phát và lời thoại."),
+    p.h.map(i => sgCard(i, () => { if (p.h.every(hres)) done(); })), afterHear(),
     h("div.row", null, h("button.pri", { onclick: () => { if (!p.h.every(hres)) return toast(p.h.length > 1 ? "Làm và chấm từng bài nghe trước đã." : "Làm và chấm bài nghe trước đã."); done(); location.hash = back[0]; } }, "Đã nghe xong"), h("a.btn", { href: "#nghe" }, "Chọn bài khác")));
 }
 function hearList() {
   const A = [...D.hear.values()], n = A.filter(x => hres(x[0])).length;
-  page(["#onlai", "Ôn lại"], "Tất cả bài nghe", h("p.muted", null, `Đã nghe ${n}/${A.length} bài. Slow German là bài nghe của từng trạm. Teil 1, 2, 3 bên dưới là đề dạng thi, làm thêm khi muốn.`), bar(n / A.length),
-    ["S", 1, 2, 3, "F"].map(t => [h("h2", null, HOW[t][0]), h("ul.gro", null, A.filter(x => x[1] === t).map((x, i) => hearLink(x[0], i)))]));
+  page(["#onlai", "Ôn lại"], "Tất cả bài nghe", h("p.muted", null, `Đã nghe ${n}/${A.length} bài. Bài nghe nằm trong trạm 1 đến 27.`), bar(n / A.length),
+    h("ul.gro", null, A.map((x, i) => hearLink(x[0], i))));
 }
 function hearOne(id) {
-  const x = D.hear.get(id), L = [...D.hear.values()].filter(y => y[1] === x[1] && y[0] !== id), nx = L.find(y => !hres(y[0]));
-  page(["#nghe", "Tất cả bài nghe"], HOW[x[1]][0], hearCard(id), afterHear(), nx && h("p", null, h("a.btn", { href: "#nghe-" + nx[0] }, x[8] ? `Tập tiếp theo: ${nx[3]}` : `Bài ${x[2]} tiếp theo: ${nx[3]}`)));
+  const x = D.hear.get(id), L = [...D.hear.values()].filter(y => y[0] !== id), nx = L.find(y => !hres(y[0]));
+  page(["#nghe", "Tất cả bài nghe"], "Slow German", sgCard(id), afterHear(), nx && h("p", null, h("a.btn", { href: "#nghe-" + nx[0] }, `Tập tiếp theo: ${nx[3]}`)));
 }
 function mock(d, back, done) {
   const L = { 28: [["Đọc và Sprachbausteine, 90 phút", "Làm một mạch, không tra từ điển."], ["Nghe, khoảng 30 phút", "Teil 1 nghe một lần, Teil 2 và Teil 3 nghe hai lần."], ["Viết, 30 phút", "Một email đủ bốn ý."], ["Tự chấm", "Phần viết cần 135/225 điểm. Ghi lại phần yếu nhất để ôn ở trạm 30."]],
     29: [["Teil 1, 3 phút", "Giới thiệu bản thân và hỏi lại người thi cùng."], ["Teil 2, 6 phút", "Mở đề nói của trạm này, nói trước rồi mới xem mẫu."], ["Teil 3, 6 phút", "Lên kế hoạch, chốt từng điểm."], ["Nghe lại", "Ghi âm bằng điện thoại, tìm ba lỗi lặp lại nhiều nhất. Phần nói cần 45/75 điểm."]],
     30: [["Ôn mục yếu", "Vào Ôn lại, chọn Mục hay quên."], D.extra.errors ? ["Xem lại lỗi của mình", "Danh sách lỗi hay mắc nằm trong phần Ôn lại."] : ["Xem lại bài viết đã sửa", "Đọc lại các chỗ từng viết sai."], ["Đọc lại hai email và hai đề nói tốt nhất", "Không học thêm bài mới."], ["Chuẩn bị ngày thi", "Giấy tờ, bút, đường đi, ngủ đủ."]] }[d];
   page(back, { 28: "Thi thử phần viết", 29: "Thi thử phần nói", 30: "Tổng duyệt" }[d], h("section.card", null, h("ol", null, L.map(([a, b]) => h("li", { style: "margin-bottom:8px" }, h("b", null, a), h("br"), b)))),
-    d === 28 && [h("p", null, "Dùng Übungstest 1 chính thức của telc: tải miễn phí, có đủ đề đọc, Sprachbausteine, nghe kèm audio, viết và đáp án. Tải sẵn từ hôm trước."), h("div.row", { style: "margin-bottom:14px" }, ext(D.hear.get("f2")[4], "Tải đề telc"), h("a.btn", { href: "#ngay-28-l" }, "Ghi kết quả nghe"), h("a.btn", { href: "#email-" + D.plan[27].e }, "Đề viết khác"))],
+    d === 28 && [h("p", null, "Dùng Übungstest 1 chính thức của telc: tải miễn phí, có đủ đề đọc, Sprachbausteine, nghe kèm audio, viết và đáp án. Tải sẵn từ hôm trước."), h("div.row", { style: "margin-bottom:14px" }, ext("https://telc.net/nc/pruefungsteilnehmende/sprachpruefungen/pruefungen/detail/zertifikat-deutsch-telc-deutsch-b1.html", "Tải đề telc"), h("a.btn", { href: "#email-" + D.plan[27].e }, "Đề viết khác"))],
     d === 29 && h("div.row", { style: "margin-bottom:14px" }, h("a.btn", { href: "#ngay-29-i" }, "Teil 1"), h("a.btn", { href: "#de-" + D.plan[28].t[0] }, "Teil 2"), h("a.btn", { href: "#de-" + D.plan[28].t[1] }, "Teil 3")),
     d === 30 && h("p", null, h("a.btn", { href: "#onlai" }, "Mở Ôn lại")),
     h("button.pri", { onclick: () => { done(); location.hash = back[0]; } }, "Đã làm xong"));
@@ -964,7 +951,7 @@ function viewReview() {
   page(null, "Ôn lại", h("p.muted", null, n ? `Đã học ${n} thẻ, nhớ chắc ${known}.` : "Học trạm 1 trước, thẻ sẽ tự xuất hiện ở đây."),
     h("ul.tiles.two", null, it("#on-han", "Thẻ đến hạn", a.length > 80 ? `${a.length} thẻ, mỗi lượt 80 thẻ cần nhất` : `${a.length} thẻ`), it("#on-yeu", "Mục hay quên", `${b.length} mục từng sai`)),
     h("h2", null, "Luyện riêng từng dạng"), h("ul.tiles", null, it("#on-cloze", "Điền từ vào câu", "20 câu, gõ từ còn thiếu"), it("#on-order", "Sắp xếp câu", "15 câu"), it("#on-plural", "Số nhiều", "20 danh từ"), it("#on-art", "der, die hay das", "20 danh từ, ưu tiên từ đã học"), it("#on-prep", "Giới từ đi kèm", "20 câu điền giới từ"), it("#on-verb", "Präteritum và Perfekt", "20 câu với động từ bất quy tắc"), it("#on-both", "Ba dạng động từ", "Viết cả Präteritum và Perfekt, 20 động từ"), it("#on-vperf", "Đổi câu sang Perfekt", "15 câu"), it("#on-trans", "Dịch câu có cụm từ", "15 câu Việt sang Đức"), it("#on-gram", "Cấu trúc câu", "20 câu điền từ và viết lại"), it("#on-rw", "Viết lại câu", "15 câu, có đáp án")),
-    h("h2", null, "Học thêm ngoài lộ trình"), h("ul.tiles", null, it("#them-0", "Danh từ nền A1–B1", "462 từ, chia nhóm theo chủ đề"), it("#them-p", "Cụm từ ít gặp hơn", "96 cụm, chia nhóm theo loại"), it("#nghe", "Tất cả bài nghe", `${D.hear.size} bài: Slow German và đề dạng thi`), it("#bai-dd", "der, die, das theo đuôi", "Bảng quy tắc và cách học"), it("#bai-gt", "Giới từ và các cách", "Dativ, Akkusativ, Genitiv, hai cách"), it("#bai-mc", "Mẫu câu nói và viết", "Dùng cho cả ba phần nói và email")),
+    h("h2", null, "Học thêm ngoài lộ trình"), h("ul.tiles", null, it("#them-0", "Danh từ nền A1–B1", "462 từ, chia nhóm theo chủ đề"), it("#them-p", "Cụm từ ít gặp hơn", "96 cụm, chia nhóm theo loại"), it("#nghe", "Tất cả bài nghe", `${D.hear.size} tập Slow German`), it("#bai-dd", "der, die, das theo đuôi", "Bảng quy tắc và cách học"), it("#bai-gt", "Giới từ và các cách", "Dativ, Akkusativ, Genitiv, hai cách"), it("#bai-mc", "Mẫu câu nói và viết", "Dùng cho cả ba phần nói và email")),
     again.length > 0 && [h("h2", null, "Bài nghe cần nghe lại"), h("ul.gro", null, again.map(hearLink))],
     D.extra.errors && [h("h2", null, "Lỗi bạn hay mắc"), h("div.card", null, h("ul.lines", null, D.extra.errors.map(([x, y, z]) => h("li", null, h("p", { lang: "de" }, h("s.muted", null, x), " → ", h("span.de", null, y)), h("p.vi", null, z)))))],
     !SHEET && syncState === "local" && [h("h2", null, "Tiến độ"), moveBox()]);   // đã lưu vào tài khoản thì không cần chuyển tay
