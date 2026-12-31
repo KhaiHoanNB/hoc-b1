@@ -551,6 +551,17 @@ function stages(id) {
   const O = x.E.filter(e => canOrder(e[0])).sort((a, b) => a[0].length - b[0].length).slice(0, 2), g = x.T.filter(t => t[0] === "g"), r = x.T.filter(t => t[0] === "r");
   return [() => Q.sC(x), ...g.map(t => () => Q.sT(x, t)), ...O.map(e => () => Q.sO(x, e)), ...r.map(t => () => Q.sT(x, t))].map((f, i) => Object.assign(f, { k: i }));
 }
+// Trả lời đúng thì đọc luôn từ, cụm từ, động từ đó lên. Cấu trúc (s) thì không đọc
+const cumSach = t => t.replace(/\([^)]*\)/g, "").replace(/\s*\+\s*(A|D|G|N|Akk|Dat|Gen)\b\.?/g, "").replace(/,\s*¨?-\S*/g, "").replace(/\s+/g, " ").replace(/[\s,]+$/, "").trim();   // "sich kümmern um + A" -> "sich kümmern um"
+function docMuc(id) { const [k, x] = IDX.get(id) || []; return k === "w" ? ((/^(der|die|das)$/.test(x[2]) ? x[2] + " " : "") + bare(x[3])) : k === "p" ? cumSach(x[2]) : k === "v" ? x[1] : ""; }
+function docDung(q) {
+  const [k, x] = IDX.get(q.id) || []; if (!k || k === "s") return "";
+  if (q.order || q.long) return q.say;                                         // xếp câu, dịch câu: đáp án là cả câu
+  if (k === "w") return x[10] && q.ans === x[10] && q.big?.includes("___") ? x[10] : [x[6], x[3], bare(x[3])].includes(q.ans) ? docMuc(q.id) : q.say;
+  if (k === "p") return docMuc(q.id);
+  return q.big?.includes("___") && q.ans === x[10] ? x[10] : q.three ? cumSach(x[5].split("/").at(-1)) : q.say || x[1];
+}
+const docLen = t => { if (AM && t) speak(t); };
 // Vẽ một câu hỏi; done(đúng?) chạy khi bấm Câu tiếp
 function askQ(q, done, early) {
   const fb = h("div", { role: "status" }), root = h("div.stage"); let over = false;
@@ -560,8 +571,8 @@ function askQ(q, done, early) {
     root.querySelectorAll(".opts button, .bank button, .line button").forEach(b => { b.disabled = true; if (b.dataset.v === q.ans && q.opts) b.classList.add("ok"); }); if (btn && !ok) btn.classList.add("no");
     const nx = h("button.pri", { onclick: () => { hush(); done(res); } }, "Câu tiếp"), msg = h("p");
     const show = () => { fb.className = "fb " + (res ? "yes" : "nope"); put(msg, h("span." + (res ? "good" : "bad"), null, res ? "Đúng. " : "Chưa đúng. "), !ok && h("span.de", { lang: "de" }, q.ans)); };
-    show(); early?.(res);
-    put(fb, msg, q.note && h("p.muted", null, q.note), h("div.row", null, nx, q.say && h("span.v", { style: "margin:0" }, say(q.say)), !ok && q.loose && h("button", { onclick: e => { res = true; show(); early?.(true); e.target.remove(); nx.focus(); } }, "Câu của tôi cũng đúng")));
+    show(); early?.(res); if (res) docLen(docDung(q));
+    put(fb, msg, q.note && h("p.muted", null, q.note), h("div.row", null, nx, q.say && h("span.v", { style: "margin:0" }, say(q.say)), !ok && q.loose && h("button", { onclick: e => { res = true; show(); early?.(true); docLen(docDung(q)); e.target.remove(); nx.focus(); } }, "Câu của tôi cũng đúng")));
     nx.focus({ preventScroll: true }); nx.scrollIntoView({ block: "nearest" });
   };
   let body;
@@ -592,7 +603,7 @@ function matchQ(ids, done, bad0, onpair) {
     const b = e.currentTarget;
     if (!sel || sel.dataset.side === b.dataset.side) { sel?.setAttribute("aria-pressed", "false"); sel = sel === b ? null : b; sel?.setAttribute("aria-pressed", "true"); return; }
     const a = sel, D1 = a.dataset.side === "0" ? a : b, V1 = D1 === a ? b : a; sel = null; a.setAttribute("aria-pressed", "false");
-    if (vi(D1.dataset.id) === V1.textContent) { [a, b].forEach(z => { z.disabled = true; z.classList.add("ok"); }); ids = ids.filter(i => i !== D1.dataset.id); onpair?.(ids, bad); box.querySelector("button:not(:disabled)")?.focus({ preventScroll: true }); if (!--left) { const nx = h("button.pri", { onclick: () => done(bad) }, "Tiếp tục"); put(msg, h("p", null, bad.size ? `Xong. ${bad.size} mục nối sai sẽ được hỏi lại.` : "Đúng hết."), nx); nx.focus(); } }
+    if (vi(D1.dataset.id) === V1.textContent) { [a, b].forEach(z => { z.disabled = true; z.classList.add("ok"); }); docLen(docMuc(D1.dataset.id)); ids = ids.filter(i => i !== D1.dataset.id); onpair?.(ids, bad); box.querySelector("button:not(:disabled)")?.focus({ preventScroll: true }); if (!--left) { const nx = h("button.pri", { onclick: () => done(bad) }, "Tiếp tục"); put(msg, h("p", null, bad.size ? `Xong. ${bad.size} mục nối sai sẽ được hỏi lại.` : "Đúng hết."), nx); nx.focus(); } }
     else { bad.add(D1.dataset.id); onpair?.(ids, bad); [a, b].forEach(z => { z.classList.add("no"); setTimeout(() => z.classList.remove("no"), 700); }); }
   } }, side ? vi(id) : de(id));
   const box = h("div.stage", { tabindex: -1 }, h("p.muted", null, "Nối từ với nghĩa: chạm một ô bên trái, rồi một ô bên phải"), h("div.match", null, h("div", null, shuf(ids).map(i => mk(i, 0))), h("div", null, shuf(ids).map(i => mk(i, 1)))), msg);
