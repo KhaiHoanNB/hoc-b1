@@ -171,7 +171,7 @@ function maTieng(t) {
   a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909); b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909);
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
-function phat(L, rate, nghiMs = 300) {
+function phat(L, rate) {
   hush(); const mine = reading; au ||= new Audio(); au.preload = "auto"; let i = 0;
   const next = () => {
     if (mine !== reading || i >= L.length) return; let hong = false, keu = false; const k = i;
@@ -182,7 +182,7 @@ function phat(L, rate, nghiMs = 300) {
     };
     const cho = setTimeout(() => { if (mine === reading && k === i && !keu) { au.pause(); loi(); } }, 6000);   // mạng quá chậm
     au.onplaying = () => { keu = true; clearTimeout(cho); };
-    au.onended = () => { if (mine !== reading) return; i++; nghi = setTimeout(next, nghiMs); };
+    au.onended = () => { if (mine !== reading) return; i++; nghi = setTimeout(next, 300); };
     au.onerror = () => loi(); au.src = AM + maTieng(L[i]) + ".mp3"; au.play().catch(loi);
   };
   next();
@@ -561,9 +561,9 @@ function docDung(q) {
   if (k === "p") return docMuc(q.id);
   return q.big?.includes("___") && q.ans === x[10] ? x[10] : q.three ? cumSach(x[5].split("/").at(-1)) : q.say || x[1];
 }
-const docLen = (t, tiep) => {            // tiep: phần của nút Nghe, đọc sau đáp án 0,6 giây; trùng với từ vừa đọc thì thôi
+const docLen = (t, nut) => {             // đọc đúng phần của nút Nghe; nút chỉ có mỗi từ đó thì đọc bản có mạo từ; không có nút thì đọc đáp án
   if (!AM || !t) return; const goc = z => cumSach(z).replace(/^(der|die|das) /, "").replace(/[.!?]$/, "").toLowerCase();
-  phat([t, ...[tiep || []].flat().filter(z => z?.trim() && goc(z) !== goc(t))], .9, 600);
+  phat([nut?.trim() && goc(nut) !== goc(t) ? nut : t], .9);
 };
 // Vẽ một câu hỏi; done(đúng?) chạy khi bấm Câu tiếp
 function askQ(q, done, early) {
